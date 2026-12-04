@@ -1,8 +1,9 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Icon } from './ui/IconRegistry';
-import { siteConfig, buildWhatsAppUrl } from '../config/site';
+import { contactConfig } from '../config/contactConfig';
 import { WhatsAppActionButton } from './WhatsAppActionButton';
+import { LeafletBranchMap } from './LeafletBranchMap';
 import {
   REVEAL_STAGGER_DELAY,
   SECTION_VIEWPORT,
@@ -12,11 +13,16 @@ import {
 import {
   TRUSTED_MAPS_EMBED_HOSTS,
   TRUSTED_MAPS_LINK_HOSTS,
+  buildSafeWhatsAppUrl,
   sanitizeSafeHref,
 } from '../utils/security';
 
 export const LocationContact: React.FC = () => {
   const [copied, setCopied] = useState(false);
+  const [isMapNearViewport, setIsMapNearViewport] = useState(false);
+  const [fallbackToIframe, setFallbackToIframe] = useState(false);
+  const mapContainerRef = useRef<HTMLDivElement | null>(null);
+  const missingCoordsWarnedRef = useRef(false);
   const prefersReducedMotion = useReducedMotion();
 
   const sectionVariants = useMemo(
@@ -36,14 +42,56 @@ export const LocationContact: React.FC = () => {
     [prefersReducedMotion]
   );
 
+  // Harita script'i ve karoları yalnızca bölüm görünüme yaklaşınca yüklensin
+  useEffect(() => {
+    if (isMapNearViewport) return;
+    const target = mapContainerRef.current;
+    if (!target || typeof IntersectionObserver === 'undefined') {
+      setIsMapNearViewport(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setIsMapNearViewport(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '250px 0px' }
+    );
+
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [isMapNearViewport]);
+
+  // Koordinatlar null ise kullanıcıya hata göstermeden konsola uyarı yazıp iframe yedeğine düş
+  useEffect(() => {
+    if (
+      contactConfig.mapProvider === 'leaflet-osm' &&
+      !contactConfig.coordinates &&
+      !missingCoordsWarnedRef.current
+    ) {
+      missingCoordsWarnedRef.current = true;
+      console.warn(
+        '[Konum Haritası] Dükkan koordinatları (contactConfig.coordinates) null olduğu için otomatik olarak yedek Google Haritalar iframe moduna geçildi.'
+      );
+      setFallbackToIframe(true);
+    }
+  }, []);
+
+  const handleLeafletFallback = useCallback(() => {
+    setFallbackToIframe(true);
+  }, []);
+
   const handleCopyAddress = async () => {
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(siteConfig.address);
+        await navigator.clipboard.writeText(contactConfig.addressLine);
       } else {
         // Fallback: eski tarayıcı veya izin kısıtlaması durumunda
         const textArea = document.createElement('textarea');
-        textArea.value = siteConfig.address;
+        textArea.value = contactConfig.addressLine;
         textArea.style.position = 'fixed';
         textArea.style.opacity = '0';
         document.body.appendChild(textArea);
@@ -59,18 +107,26 @@ export const LocationContact: React.FC = () => {
     }
   };
 
-  const contactWhatsAppUrl = buildWhatsAppUrl(
-    'Merhaba, Gaziantepli Çavuşoğulları Pastaneleri konum ve sipariş hakkında bilgi almak istiyorum.'
+  const contactWhatsAppUrl = buildSafeWhatsAppUrl(
+    contactConfig.whatsappNumber,
+    contactConfig.whatsappDefaultMessage
   );
   const safeMapsEmbedUrl = sanitizeSafeHref(
-    siteConfig.mapsEmbedUrl,
+    contactConfig.googleMapsEmbedUrl,
     TRUSTED_MAPS_EMBED_HOSTS,
     ''
   );
   const safeMapsDirectionsUrl = sanitizeSafeHref(
-    siteConfig.mapsDirectionsUrl,
+    contactConfig.googleMapsUrl,
     TRUSTED_MAPS_LINK_HOSTS
   );
+
+  const shouldUseLeaflet =
+    contactConfig.mapProvider === 'leaflet-osm' &&
+    Boolean(contactConfig.coordinates) &&
+    !fallbackToIframe;
+  const shouldRenderIframe = Boolean(safeMapsEmbedUrl) && !shouldUseLeaflet;
+  const mapAriaLabel = `${contactConfig.businessName} ${contactConfig.branchName} konum haritası`;
 
   return (
     <motion.section
@@ -122,31 +178,31 @@ export const LocationContact: React.FC = () => {
               className="inline-flex items-center gap-2 text-xs font-semibold text-[#B23A48] mb-3"
             >
               <Icon name="pin-kiraz" size={16} variant="duotone" className="text-[#3B2314]" />
-              <span>{siteConfig.branchName}</span>
+              <span>{contactConfig.branchName}</span>
             </motion.div>
 
             <motion.h3
               variants={itemVariants}
               className="font-serif-display font-bold text-xl sm:text-2xl text-[#3E2723] mb-3"
             >
-              {siteConfig.name}
+              {contactConfig.businessName}
             </motion.h3>
 
             <motion.address
               variants={itemVariants}
               className="not-italic text-sm sm:text-base text-[#5D4037] leading-relaxed bg-[#F3ECE1]/70 rounded-2xl p-4 border border-[#3E2723]/8"
             >
-              {siteConfig.address}
+              {contactConfig.addressLine}
             </motion.address>
 
-            {/* Çalışma saatleri yalnızca siteConfig.hours tanımlıysa gösterilir */}
-            {siteConfig.hours && (
+            {/* Çalışma saatleri yalnızca contactConfig.openingHours tanımlıysa gösterilir */}
+            {contactConfig.openingHours && (
               <motion.div
                 variants={itemVariants}
                 className="mt-4 flex items-center gap-2.5 text-sm text-[#5D4037]"
               >
                 <Icon name="clock" size={16} className="text-[#4F6A1A]" />
-                <span>Çalışma Saatleri: {siteConfig.hours.display}</span>
+                <span>Çalışma Saatleri: {contactConfig.openingHours.display}</span>
               </motion.div>
             )}
 
@@ -199,35 +255,60 @@ export const LocationContact: React.FC = () => {
           </motion.div>
         </motion.div>
 
-        {/* Sağ: Google Maps Iframe (sandbox kısıtlamalı, sepia/saturate filtreli, 24px köşe) */}
+        {/* Sağ: Harita Alanı (leaflet-osm varsayılan, iframe yedek/alternatif mod; sol kartla aynı 24px köşe, kakao kenarlık ve hafif iç gölge) */}
         <motion.div
+          ref={mapContainerRef}
           variants={itemVariants}
-          className="lg:col-span-7 relative min-h-[320px] sm:min-h-[400px] rounded-[24px] overflow-hidden bg-[#F3ECE1] border border-[#3E2723]/12 shadow-warm flex flex-col justify-between"
+          className="lg:col-span-7 relative min-h-[320px] sm:min-h-[400px] rounded-[24px] overflow-hidden bg-[#F6EEDC] border border-[#3B2314]/15 shadow-warm flex flex-col justify-between"
         >
-          {safeMapsEmbedUrl && (
-            <iframe
-              src={safeMapsEmbedUrl}
-              title="Gaziantepli Çavuşoğulları Pastaneleri Halkalı Merkez Google Haritalar Konumu"
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-              sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-              style={{ filter: 'sepia(0.2) saturate(0.9)' }}
-              className="w-full h-full min-h-[320px] sm:min-h-[400px] border-0 flex-1"
-              allowFullScreen
-            />
-          )}
+          <div
+            role="region"
+            aria-label={mapAriaLabel}
+            className="relative flex-1 min-h-[320px] sm:min-h-[400px] flex flex-col"
+          >
+            {isMapNearViewport && shouldUseLeaflet && contactConfig.coordinates && (
+              <LeafletBranchMap
+                coordinates={contactConfig.coordinates}
+                businessName={contactConfig.businessName}
+                ariaLabel={mapAriaLabel}
+                onFallbackToIframe={handleLeafletFallback}
+              />
+            )}
 
-          {/* Harita yüklenemezse veya engellenirse her zaman görünür kalan alt yol tarifi çubuğu */}
+            {isMapNearViewport && shouldRenderIframe && (
+              <iframe
+                src={safeMapsEmbedUrl}
+                title="Gaziantepli Çavuşoğulları Pastaneleri Halkalı Merkez Google Haritalar Konumu"
+                aria-label={mapAriaLabel}
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+                sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+                style={{
+                  filter: 'sepia(0.18) saturate(0.86) hue-rotate(-6deg) brightness(1.03)',
+                }}
+                className="w-full h-full min-h-[320px] sm:min-h-[400px] border-0 flex-1"
+                allowFullScreen
+              />
+            )}
+
+            {/* İnce iç gölge çerçevesi (etkileşimi engellemez) */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-[1050] shadow-[inset_0_2px_10px_rgba(59,35,20,0.08)]"
+            />
+          </div>
+
+          {/* Alt çubuk: adres + "Google Haritalar'da Aç" */}
           <div className="px-4 py-2.5 bg-[#FFFDF9]/95 border-t border-[#3E2723]/10 flex flex-wrap items-center justify-between gap-2 text-xs text-[#5D4037]">
             <span className="inline-flex items-center gap-1.5">
               <Icon name="map-pin" size={16} className="text-[#B23A48]" />
-              <span>Karadut Sokağı No:14, Halkalı Merkez / Küçükçekmece</span>
+              <span>{contactConfig.shortAddressLine}</span>
             </span>
             <a
               href={safeMapsDirectionsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 font-semibold text-[#4F6A1A] hover:underline"
+              className="inline-flex items-center gap-1 min-h-[44px] px-1 font-semibold text-[#4F6A1A] hover:underline"
             >
               <span>Google Haritalar&apos;da Aç</span>
               <Icon name="arrow-up-right" size={16} />

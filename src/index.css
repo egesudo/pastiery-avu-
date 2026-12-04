@@ -298,4 +298,86 @@ h1, h2, h3, h4, .font-serif-display {
     transition: opacity 0.15s ease !important;
     transform: none !important;
   }
+  .pastry-leaflet-map .leaflet-control-zoom a {
+    transition: none !important;
+  }
+}
+
+/* Konum & İletişim Leaflet (OpenStreetMap) sıcak pastane harita teması */
+.pastry-leaflet-map {
+  isolation: isolate;
+  background-color: #f6eedc;
+  font-family: var(--font-sans);
+}
+
+.pastry-leaflet-map .leaflet-tile-pane {
+  filter: sepia(0.22) saturate(0.78) hue-rotate(-8deg) brightness(1.04) contrast(0.98);
+}
+
+.pastry-leaflet-map .leaflet-control-zoom {
+  border: 0 !important;
+  box-shadow: none !important;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-right: 14px !important;
+  margin-bottom: 14px !important;
+}
+
+.pastry-leaflet-map .leaflet-control-zoom a {
+  width: 44px !important;
+  height: 44px !important;
+  line-height: 42px !important;
+  border-radius: 9999px !important;
+  background-color: #fff8ec !important;
+  color: #3b2314 !important;
+  border: 1px solid rgba(59, 35, 20, 0.2) !important;
+  box-shadow: 0 6px 16px -4px rgba(59, 35, 20, 0.18) !important;
+  font-size: 18px !important;
+  font-weight: 600 !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none !important;
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.pastry-leaflet-map .leaflet-control-zoom a:hover {
+  background-color: #f3dfb5 !important;
+  color: #3b2314 !important;
+}
+
+.pastry-leaflet-map .leaflet-control-zoom a:active {
+  transform: scale(0.96);
+}
+
+.pastry-leaflet-map .leaflet-control-zoom a.leaflet-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pastry-leaflet-map .leaflet-control-attribution {
+  background-color: rgba(255, 248, 236, 0.92) !important;
+  color: #3b2314 !important;
+  border: 1px solid rgba(59, 35, 20, 0.14);
+  border-radius: 9999px;
+  padding: 3px 10px !important;
+  margin: 0 0 12px 12px !important;
+  font-size: 11px !important;
+  line-height: 1.4 !important;
+  box-shadow: 0 2px 8px rgba(59, 35, 20, 0.08);
+}
+
+.pastry-leaflet-map .leaflet-control-attribution a {
+  color: #7a4a2b !important;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.pastry-temp-marker {
+  background-color: #3b2314;
+  border: 2.5px solid #fff8ec;
+  border-radius: 9999px;
+  box-shadow: 0 3px 10px rgba(59, 35, 20, 0.36);
 }
