@@ -197,7 +197,9 @@ export const PastrySectionWave: React.FC<PastrySectionWaveProps> = React.memo(
     );
 
     const wrapperBg =
-      variant === 'yuva-lezzet' ? 'bg-[#F4EDE2]' : 'bg-[#FAF6F0]';
+      variant === 'yuva-lezzet'
+        ? 'bg-[#F4EDE2]'
+        : 'bg-[#FBF7F0]';
 
     return (
       <div
@@ -261,7 +263,7 @@ export const PastrySectionWave: React.FC<PastrySectionWaveProps> = React.memo(
                 />
               </motion.g>
 
-              <path d={PIPED_SCALLOP_FILL_D} fill="#FAF6F0" />
+              <path d={PIPED_SCALLOP_FILL_D} fill="#FBF7F0" />
               <path
                 d={PIPED_SCALLOP_STROKE_D}
                 fill="none"

@@ -26,6 +26,13 @@
   --icon-accent: var(--icon-karamel);
   --icon-accent-opacity: 0.35;
   --icon-stroke-width: 1.75;
+
+  /* Hero Editorial Palette Tokens */
+  --hero-vanilla: #FFF8EC;
+  --hero-cream: #FBF1E0;
+  --hero-cocoa: #3B2218;
+  --hero-cocoa-soft: #6B4A3A;
+  --hero-caramel: #B8742E;
 }
 
 @theme {
@@ -38,7 +45,23 @@
   --color-raspberry-600: var(--raspberry-600);
   --color-pistachio-400: var(--pistachio-400);
   --color-raspberry-400: var(--raspberry-400);
+  --color-background: var(--bg);
+  --color-foreground: var(--ink);
+  --color-muted: var(--surface-2);
+  --color-muted-foreground: var(--ink-soft);
+  --color-primary: var(--pistachio-700);
+  --color-primary-foreground: #FFFFFF;
+  --color-secondary: var(--surface-2);
+  --color-secondary-foreground: var(--ink);
+  --color-accent: var(--surface-2);
+  --color-accent-foreground: var(--ink);
+  --color-destructive: var(--raspberry-600);
+  --color-destructive-foreground: #FFFFFF;
+  --color-border: rgba(62, 39, 35, 0.14);
+  --color-input: rgba(62, 39, 35, 0.22);
+  --color-ring: var(--pistachio-700);
   --font-display: var(--font-display);
+  --font-serif: var(--font-display);
   --font-sans: var(--font-sans);
 }
 
@@ -60,6 +83,20 @@ body {
 h1, h2, h3, h4, .font-serif-display {
   font-family: var(--font-display);
   color: var(--ink);
+}
+
+.font-hero-editorial {
+  font-family: "Playfair Display", var(--font-display), Georgia, serif;
+}
+
+.font-hero-fraunces {
+  font-family: "Fraunces", Georgia, serif;
+  font-variation-settings: "SOFT" 100;
+  font-weight: 600;
+}
+
+.font-hero-nunito {
+  font-family: "Nunito", var(--font-sans), sans-serif;
 }
 
 /* Visible accessible focus rings (WCAG AA) */
@@ -301,6 +338,17 @@ h1, h2, h3, h4, .font-serif-display {
   .pastry-leaflet-map .leaflet-control-zoom a {
     transition: none !important;
   }
+  .shop-pin-body,
+  .shop-pin-shadow,
+  .shop-pin-ripple-ring,
+  .map-info-card-enter {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+  .shop-pin-ripple-ring {
+    opacity: 0 !important;
+  }
 }
 
 /* Konum & İletişim Leaflet (OpenStreetMap) sıcak pastane harita teması */
@@ -375,9 +423,163 @@ h1, h2, h3, h4, .font-serif-display {
   text-underline-offset: 2px;
 }
 
-.pastry-temp-marker {
-  background-color: #3b2314;
-  border: 2.5px solid #fff8ec;
-  border-radius: 9999px;
-  box-shadow: 0 3px 10px rgba(59, 35, 20, 0.36);
+/* Leaflet dış marker sarmalayıcısı: Leaflet'in translate3d konumlandırmasına ASLA dokunulmaz */
+.pastry-shop-pin-outer {
+  background: transparent !important;
+  border: 0 !important;
+  overflow: visible !important;
+}
+
+@keyframes shopPinDrop {
+  0% {
+    transform: translate3d(0, -52px, 0) scaleX(0.94) scaleY(1.06);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  62% {
+    transform: translate3d(0, 0, 0) scaleX(1.1) scaleY(0.85);
+    opacity: 1;
+  }
+  80% {
+    transform: translate3d(0, -7px, 0) scaleX(0.96) scaleY(1.04);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scaleX(1) scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes shopPinShadowDrop {
+  0% {
+    transform: scale(0.42);
+    opacity: 0;
+  }
+  62% {
+    transform: scale(1.16);
+    opacity: 0.34;
+  }
+  80% {
+    transform: scale(0.84);
+    opacity: 0.18;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0.26;
+  }
+}
+
+@keyframes shopPinRipple {
+  0% {
+    transform: scale(0.35);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+@keyframes shopPinBounce {
+  0% {
+    transform: translate3d(0, 0, 0) scaleX(1) scaleY(1);
+  }
+  18% {
+    transform: translate3d(0, 0, 0) scaleX(1.09) scaleY(0.86);
+  }
+  45% {
+    transform: translate3d(0, -11px, 0) scaleX(0.95) scaleY(1.06);
+  }
+  72% {
+    transform: translate3d(0, 0, 0) scaleX(1.06) scaleY(0.92);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scaleX(1) scaleY(1);
+  }
+}
+
+@keyframes shopPinShadowBounce {
+  0% {
+    transform: scale(1);
+    opacity: 0.26;
+  }
+  18% {
+    transform: scale(1.12);
+    opacity: 0.34;
+  }
+  45% {
+    transform: scale(0.7);
+    opacity: 0.14;
+  }
+  72% {
+    transform: scale(1.08);
+    opacity: 0.3;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0.26;
+  }
+}
+
+@keyframes mapInfoCardIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.94) translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.shop-pin-body {
+  transform-origin: 50% 100%;
+  will-change: transform, opacity;
+}
+
+.shop-pin-body--hidden {
+  opacity: 0;
+}
+
+.shop-pin-body--drop {
+  animation: shopPinDrop 600ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.shop-pin-body--bounce {
+  animation: shopPinBounce 600ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.shop-pin-shadow {
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+}
+
+.shop-pin-shadow--hidden {
+  opacity: 0;
+}
+
+.shop-pin-shadow--drop {
+  animation: shopPinShadowDrop 600ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.shop-pin-shadow--bounce {
+  animation: shopPinShadowBounce 600ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.shop-pin-ripple-ring {
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+  animation: shopPinRipple 900ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.shop-pin-ripple-ring--delayed {
+  animation-delay: 180ms;
+  opacity: 0;
+}
+
+.map-info-card-enter {
+  transform-origin: 50% 100%;
+  animation: mapInfoCardIn 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }

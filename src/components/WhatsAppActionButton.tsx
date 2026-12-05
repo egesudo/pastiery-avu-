@@ -8,6 +8,7 @@ export interface WhatsAppActionButtonProps {
   variant?: 'pistachio' | 'raspberry';
   size?: 'sm' | 'md' | 'lg';
   ariaLabel?: string;
+  singleIcon?: boolean;
   onClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void;
   className?: string;
   children?: React.ReactNode;
@@ -55,6 +56,7 @@ export const WhatsAppActionButton: React.FC<WhatsAppActionButtonProps> = ({
   variant = 'pistachio',
   size = 'md',
   ariaLabel,
+  singleIcon = false,
   onClick,
   className = '',
   children,
@@ -94,19 +96,21 @@ export const WhatsAppActionButton: React.FC<WhatsAppActionButtonProps> = ({
 
       <span className="relative z-10">{label}</span>
 
-      <span className="relative z-10 inline-flex items-center gap-1 shrink-0 opacity-85 group-hover:opacity-100 transition-opacity">
-        <Icon
-          name="pasta-kutusu"
-          size={16}
-          variant="duotone"
-          style={{ ['--icon-accent' as string]: 'var(--icon-vanilya)' }}
-        />
-        <Icon
-          name="arrow-up-right"
-          size={16}
-          className="transition-transform duration-200 ease-out group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-        />
-      </span>
+      {!singleIcon && (
+        <span className="relative z-10 inline-flex items-center gap-1 shrink-0 opacity-85 group-hover:opacity-100 transition-opacity">
+          <Icon
+            name="pasta-kutusu"
+            size={16}
+            variant="duotone"
+            style={{ ['--icon-accent' as string]: 'var(--icon-vanilya)' }}
+          />
+          <Icon
+            name="arrow-up-right"
+            size={16}
+            className="transition-transform duration-200 ease-out group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+          />
+        </span>
+      )}
     </a>
   );
 };

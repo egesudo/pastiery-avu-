@@ -85,26 +85,30 @@ const CategoryTabButton: React.FC<CategoryTabButtonProps> = React.memo(
         tabIndex={isSelected ? 0 : -1}
         onClick={handleClick}
         onKeyDown={handleButtonKeyDown}
-        className={`group relative inline-flex items-center justify-center gap-2 min-h-[44px] px-4 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-[color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C98A3E] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F6E9D2] ${
+        className={`group relative snap-center inline-flex items-center justify-center gap-2 min-h-[44px] min-w-[44px] px-4 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-[color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-[#B8742E] focus-visible:outline-offset-2 focus-visible:ring-0 ${
           isSelected
             ? 'text-[#FFF8EC]'
             : 'text-[#3B2314] hover:text-[#3B2314] hover:shadow-[0_4px_12px_-4px_rgba(59,35,20,0.18)]'
         }`}
       >
-        {isSelected && (
-          <motion.span
-            layoutId="catalog-active-pill"
-            transition={
-              prefersReducedMotion
-                ? { duration: 0.12 }
-                : { type: 'spring', stiffness: 420, damping: 32 }
-            }
-            className="absolute inset-0 rounded-full bg-[#3B2314] shadow-[0_8px_18px_-4px_rgba(59,35,20,0.36)]"
-            aria-hidden="true"
-          >
-            <ActiveChocolateDrips />
-          </motion.span>
-        )}
+        {isSelected &&
+          (prefersReducedMotion ? (
+            <span
+              className="absolute inset-0 rounded-full bg-[#3B2314] shadow-[0_8px_18px_-4px_rgba(59,35,20,0.36)] transition-opacity duration-150"
+              aria-hidden="true"
+            >
+              <ActiveChocolateDrips />
+            </span>
+          ) : (
+            <motion.span
+              layoutId="catalog-active-pill"
+              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+              className="absolute inset-0 rounded-full bg-[#3B2314] shadow-[0_8px_18px_-4px_rgba(59,35,20,0.36)]"
+              aria-hidden="true"
+            >
+              <ActiveChocolateDrips />
+            </motion.span>
+          ))}
 
         {sprinkleKey > 0 && isSelected && !prefersReducedMotion && (
           <span
@@ -250,16 +254,16 @@ export const CategoryTabs: React.FC<CategoryTabsProps> = React.memo(
     );
 
     return (
-      <div className="sticky top-[68px] sm:top-[84px] z-30 mb-8 -mx-4 px-4 sm:mx-0 sm:px-0 py-1.5 pointer-events-none">
+      <div className="sticky top-[68px] sm:top-[84px] z-30 mb-6 md:mb-8 -mx-4 px-4 sm:mx-0 sm:px-0 py-1.5 pointer-events-none">
         <div
           ref={scrollContainerRef}
-          className="w-full overflow-x-auto overflow-y-visible [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pb-3 pt-1 flex justify-start sm:justify-center pointer-events-auto"
+          className="w-full overflow-x-auto overflow-y-visible snap-x snap-mandatory scroll-px-4 md:snap-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pb-3 pt-1 flex justify-start md:justify-center pointer-events-auto"
         >
           <LayoutGroup id="catalog-category-tabs">
             <div
               role="tablist"
               aria-label="Ürün kategorileri"
-              className="inline-flex flex-nowrap items-center gap-1.5 p-1.5 rounded-full bg-[#F6E9D2]/95 backdrop-blur-md border border-[#3B2314]/12 shadow-[0_8px_24px_-6px_rgba(59,35,20,0.12)] shrink-0"
+              className="inline-flex flex-nowrap items-center gap-1.5 p-1.5 rounded-full bg-[#F6E9D2] md:bg-[#F6E9D2]/94 md:backdrop-blur-md border border-[#3B2314]/14 shadow-[0_8px_24px_-6px_rgba(59,35,20,0.12)] shrink-0"
             >
               {categories.map((cat, idx) => (
                 <CategoryTabButton

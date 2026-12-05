@@ -183,6 +183,7 @@ export const Navbar: React.FC = () => {
               href={generalWhatsAppUrl}
               label="WhatsApp ile Sipariş"
               size="sm"
+              singleIcon
               onClick={triggerRipple}
               className="hidden sm:inline-flex shrink-0"
             >

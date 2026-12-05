@@ -4,6 +4,7 @@ import { Icon } from './ui/IconRegistry';
 import { contactConfig } from '../config/contactConfig';
 import { WhatsAppActionButton } from './WhatsAppActionButton';
 import { LeafletBranchMap } from './LeafletBranchMap';
+import { ShopPin } from './ShopPin';
 import {
   REVEAL_STAGGER_DELAY,
   SECTION_VIEWPORT,
@@ -20,7 +21,9 @@ import {
 export const LocationContact: React.FC = () => {
   const [copied, setCopied] = useState(false);
   const [isMapNearViewport, setIsMapNearViewport] = useState(false);
+  const [isSectionVisible, setIsSectionVisible] = useState(false);
   const [fallbackToIframe, setFallbackToIframe] = useState(false);
+  const sectionRef = useRef<HTMLElement | null>(null);
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const missingCoordsWarnedRef = useRef(false);
   const prefersReducedMotion = useReducedMotion();
@@ -42,28 +45,43 @@ export const LocationContact: React.FC = () => {
     [prefersReducedMotion]
   );
 
-  // Harita script'i ve karoları yalnızca bölüm görünüme yaklaşınca yüklensin
+  // Harita script'i ve karoları bölüm görünüme yaklaşınca yüklenir;
+  // iğne düşüş ve zıplama animasyonları bölümün gerçek görünürlüğünü izler.
   useEffect(() => {
-    if (isMapNearViewport) return;
-    const target = mapContainerRef.current;
-    if (!target || typeof IntersectionObserver === 'undefined') {
+    const mapTarget = mapContainerRef.current;
+    const sectionTarget = sectionRef.current ?? mapTarget;
+    if (!mapTarget || !sectionTarget || typeof IntersectionObserver === 'undefined') {
       setIsMapNearViewport(true);
+      setIsSectionVisible(true);
       return;
     }
 
-    const observer = new IntersectionObserver(
+    const preloadObserver = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
           setIsMapNearViewport(true);
-          observer.disconnect();
+          preloadObserver.disconnect();
         }
       },
       { rootMargin: '250px 0px' }
     );
 
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, [isMapNearViewport]);
+    const visibilityObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          setIsSectionVisible(entry.isIntersecting);
+        }
+      },
+      { threshold: 0.08 }
+    );
+
+    preloadObserver.observe(mapTarget);
+    visibilityObserver.observe(sectionTarget);
+    return () => {
+      preloadObserver.disconnect();
+      visibilityObserver.disconnect();
+    };
+  }, []);
 
   // Koordinatlar null ise kullanıcıya hata göstermeden konsola uyarı yazıp iframe yedeğine düş
   useEffect(() => {
@@ -130,6 +148,7 @@ export const LocationContact: React.FC = () => {
 
   return (
     <motion.section
+      ref={sectionRef}
       id="iletisim"
       initial="hidden"
       whileInView="visible"
@@ -173,20 +192,37 @@ export const LocationContact: React.FC = () => {
           className="lg:col-span-5 rounded-[24px] bg-[#FFFDF9] border border-[#3E2723]/10 shadow-warm p-6 sm:p-8 flex flex-col justify-between gap-6"
         >
           <motion.div variants={cardStaggerVariants}>
-            <motion.div
-              variants={itemVariants}
-              className="inline-flex items-center gap-2 text-xs font-semibold text-[#B23A48] mb-3"
-            >
-              <Icon name="pin-kiraz" size={16} variant="duotone" className="text-[#3B2314]" />
-              <span>{contactConfig.branchName}</span>
-            </motion.div>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <motion.div
+                  variants={itemVariants}
+                  className="inline-flex items-center gap-2 text-xs font-semibold text-[#B23A48] mb-3"
+                >
+                  <Icon name="pin-kiraz" size={16} variant="duotone" className="text-[#3B2314]" />
+                  <span>{contactConfig.branchName}</span>
+                </motion.div>
 
-            <motion.h3
-              variants={itemVariants}
-              className="font-serif-display font-bold text-xl sm:text-2xl text-[#3E2723] mb-3"
-            >
-              {contactConfig.businessName}
-            </motion.h3>
+                <motion.h3
+                  variants={itemVariants}
+                  className="font-serif-display font-bold text-xl sm:text-2xl text-[#3E2723] mb-3"
+                >
+                  {contactConfig.businessName}
+                </motion.h3>
+              </div>
+
+              {/* Mod "iframe" veya otomatik yedekte: iğne haritada değil sol kart başlığında rozet olarak görünür */}
+              {!shouldUseLeaflet && (
+                <div className="shrink-0 -mt-1">
+                  <ShopPin
+                    mode="badge"
+                    storefrontImage={contactConfig.storefrontImage}
+                    businessName={contactConfig.businessName}
+                    isReady
+                    isVisible={isSectionVisible}
+                  />
+                </div>
+              )}
+            </div>
 
             <motion.address
               variants={itemVariants}
@@ -270,6 +306,12 @@ export const LocationContact: React.FC = () => {
               <LeafletBranchMap
                 coordinates={contactConfig.coordinates}
                 businessName={contactConfig.businessName}
+                branchName={contactConfig.branchName}
+                addressLine={contactConfig.addressLine}
+                storefrontImage={contactConfig.storefrontImage}
+                whatsappUrl={contactWhatsAppUrl}
+                directionsUrl={safeMapsDirectionsUrl}
+                isSectionVisible={isSectionVisible}
                 ariaLabel={mapAriaLabel}
                 onFallbackToIframe={handleLeafletFallback}
               />
