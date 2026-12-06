@@ -1,6 +1,5 @@
 import React, { useState, useRef, useMemo, useCallback, useEffect } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
-import { Sparkles } from 'lucide-react';
+import { useReducedMotion } from 'motion/react';
 import {
   CATEGORIES,
   PRODUCTS,
@@ -9,28 +8,17 @@ import {
 } from '../data/products';
 import { siteConfig } from '../config/site';
 import { CategoryTabs } from './catalog/CategoryTabs';
-import { ConveyorBeltStage } from './catalog/ConveyorBeltStage';
+import { VitrinShowcase } from './catalog/VitrinShowcase';
 import { ProductDetailModal } from './catalog/ProductDetailModal';
-import { CONVEYOR_TIERS } from './catalog/conveyorTiers';
-import { CATEGORY_TAB_LABELS } from './catalog/theme';
-import {
-  REVEAL_STAGGER_DELAY,
-  SECTION_VIEWPORT,
-  getSectionContainerVariants,
-  getRevealItemVariants,
-} from '../utils/motion';
 import { isValidProductCategory } from '../utils/security';
-
-const SHOW_PRICES = false;
 
 export const Catalog: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ProductCategory>('yas-pasta');
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [selectedProductId, setSelectedProductId] = useState<string | null>(
+    null
+  );
   const [dialogSourceRect, setDialogSourceRect] = useState<DOMRect | null>(null);
-  const [focusRequest, setFocusRequest] = useState<{
-    productId: string;
-    nonce: number;
-  } | null>(null);
+  const [tabAnnouncement, setTabAnnouncement] = useState<string>('');
   const [pendingTargetProduct, setPendingTargetProduct] = useState<{
     productId: string;
     category: ProductCategory;
@@ -38,14 +26,43 @@ export const Catalog: React.FC = () => {
 
   const prefersReducedMotion = Boolean(useReducedMotion());
   const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const hasMountedRef = useRef<boolean>(false);
+  const triggerMapRef = useRef<
+    Map<
+      string,
+      { buttonEl: HTMLButtonElement | null; plateEl: HTMLDivElement | null }
+    >
+  >(new Map());
+
+  const showUnverified = siteConfig.SHOW_UNVERIFIED;
+
+  const filteredProducts = useMemo(() => {
+    return PRODUCTS.filter(
+      (p) => p.category === activeTab && (p.verified || showUnverified)
+    );
+  }, [activeTab, showUnverified]);
+
+  const selectedProduct = useMemo(() => {
+    if (!selectedProductId) return null;
+    return filteredProducts.find((p) => p.id === selectedProductId) ?? null;
+  }, [filteredProducts, selectedProductId]);
 
   const handleSelectTab = useCallback((nextCategory: ProductCategory) => {
-    setSelectedProduct(null);
+    setSelectedProductId(null);
     setDialogSourceRect(null);
     setActiveTab((prev) => (prev === nextCategory ? prev : nextCategory));
   }, []);
 
-  // Footer kategori bağlantıları ve Hero kart ürün odaklanması için doğrulanmış event dinleyicileri
+  // Sekme değişince ekran okuyucu için gizli "{n} ürün listelendi" duyurusu
+  useEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
+    }
+    setTabAnnouncement(`${filteredProducts.length} ürün listelendi`);
+  }, [activeTab, filteredProducts.length]);
+
+  // Footer, Atmosfer ve Hero bağlantıları için doğrulanmış kategori/ürün olay dinleyicileri
   useEffect(() => {
     const handleSelectCategory = (e: Event) => {
       const customEvent = e as CustomEvent<unknown>;
@@ -82,15 +99,7 @@ export const Catalog: React.FC = () => {
     };
   }, [handleSelectTab]);
 
-  const showUnverified = siteConfig.SHOW_UNVERIFIED;
-
-  const filteredProducts = useMemo(() => {
-    return PRODUCTS.filter(
-      (p) => p.category === activeTab && (p.verified || showUnverified)
-    );
-  }, [activeTab, showUnverified]);
-
-  // Hero'dan gelen ürün seçimini bantta ortala ve detay modalını aç
+  // Hero'dan gelen ürün seçimini yeni vitrinde hızlı bakış olarak aç
   useEffect(() => {
     if (!pendingTargetProduct || activeTab !== pendingTargetProduct.category) {
       return;
@@ -100,98 +109,101 @@ export const Catalog: React.FC = () => {
       (p) => p.id === pendingTargetProduct.productId
     );
 
-    const rafId = window.requestAnimationFrame(() => {
+    const timer = window.setTimeout(() => {
       if (target) {
-        setFocusRequest({ productId: target.id, nonce: Date.now() });
-        setDialogSourceRect(null);
-        setSelectedProduct(target);
+        const entry = triggerMapRef.current.get(target.id);
+        if (entry?.buttonEl) {
+          lastTriggerRef.current = entry.buttonEl;
+        }
+        const rect =
+          (entry?.plateEl ?? entry?.buttonEl)?.getBoundingClientRect() ?? null;
+        setDialogSourceRect(rect);
+        setSelectedProductId(target.id);
       }
       setPendingTargetProduct(null);
-    });
+    }, 180);
 
-    return () => window.cancelAnimationFrame(rafId);
+    return () => window.clearTimeout(timer);
   }, [pendingTargetProduct, activeTab, filteredProducts]);
 
-  const activeCategoryMeta = useMemo(
-    () => CATEGORIES.find((c) => c.id === activeTab) ?? CATEGORIES[0],
-    [activeTab]
+  const registerProductTrigger = useCallback(
+    (
+      productId: string,
+      buttonEl: HTMLButtonElement | null,
+      plateEl: HTMLDivElement | null
+    ) => {
+      if (!buttonEl && !plateEl) {
+        triggerMapRef.current.delete(productId);
+        return;
+      }
+      triggerMapRef.current.set(productId, { buttonEl, plateEl });
+    },
+    []
   );
 
   const handleOpenProductModal = useCallback(
     (
       product: Product,
-      triggerEl?: HTMLButtonElement | null,
-      sourceRect?: DOMRect | null
+      triggerEl: HTMLButtonElement | null,
+      sourceRect: DOMRect | null
     ) => {
       if (triggerEl) {
         lastTriggerRef.current = triggerEl;
       }
-      setDialogSourceRect(sourceRect ?? null);
-      setSelectedProduct(product);
+      setDialogSourceRect(sourceRect);
+      setSelectedProductId(product.id);
     },
     []
   );
 
-  const handleCloseModal = useCallback(() => {
-    setSelectedProduct(null);
-    setDialogSourceRect(null);
-    window.setTimeout(() => {
-      lastTriggerRef.current?.focus({ preventScroll: true });
-    }, 20);
+  const getReturnRect = useCallback((productId: string): DOMRect | null => {
+    const entry = triggerMapRef.current.get(productId);
+    const target = entry?.plateEl ?? entry?.buttonEl;
+    return target ? target.getBoundingClientRect() : null;
   }, []);
 
-  const sectionVariants = useMemo(
-    () =>
-      getSectionContainerVariants(prefersReducedMotion, REVEAL_STAGGER_DELAY, 0.02),
-    [prefersReducedMotion]
+  const handleStepProduct = useCallback(
+    (direction: -1 | 1) => {
+      if (filteredProducts.length <= 1 || !selectedProductId) return;
+      const currentIdx = filteredProducts.findIndex(
+        (p) => p.id === selectedProductId
+      );
+      const safeIdx = currentIdx < 0 ? 0 : currentIdx;
+      const nextIdx =
+        (safeIdx + direction + filteredProducts.length) %
+        filteredProducts.length;
+      const nextProduct = filteredProducts[nextIdx];
+      if (nextProduct) {
+        setSelectedProductId(nextProduct.id);
+      }
+    },
+    [filteredProducts, selectedProductId]
   );
-  const headerBlockVariants = useMemo(
-    () =>
-      getSectionContainerVariants(prefersReducedMotion, REVEAL_STAGGER_DELAY, 0.01),
-    [prefersReducedMotion]
-  );
-  const itemVariants = useMemo(
-    () => getRevealItemVariants(prefersReducedMotion),
-    [prefersReducedMotion]
-  );
+
+  const handleCloseModal = useCallback((finalProductId?: string) => {
+    setSelectedProductId(null);
+    setDialogSourceRect(null);
+    const returnBtn = finalProductId
+      ? triggerMapRef.current.get(finalProductId)?.buttonEl ??
+        lastTriggerRef.current
+      : lastTriggerRef.current;
+    window.requestAnimationFrame(() => {
+      returnBtn?.focus({ preventScroll: true });
+    });
+  }, []);
 
   return (
-    <motion.section
+    <section
       id="lezzetlerimiz"
-      initial="hidden"
-      whileInView="visible"
-      viewport={SECTION_VIEWPORT}
-      variants={sectionVariants}
-      className="scroll-mt-24 py-4 lg:py-5 bg-[#FBF7F0]"
+      className="scroll-mt-24 py-8 sm:py-12 lg:py-14 bg-[#FBF7F0]"
     >
       <div className="px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
-        {/* Kompakt Bölüm Başlığı (<=700px toplam yükseklik için) */}
-        <motion.div
-          variants={headerBlockVariants}
-          className="text-center max-w-2xl mx-auto mb-2"
-        >
-          <motion.div
-            variants={itemVariants}
-            className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold tracking-wide text-[#4F6A1A] mb-0.5"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-[#4F6A1A]" />
-            <span>Gönül Rahatlığıyla Seçin</span>
-          </motion.div>
-          <motion.h2
-            variants={itemVariants}
-            className="font-serif-display font-bold text-2xl sm:text-3xl text-[#2C1810] tracking-tight text-balance"
-          >
-            Lezzetlerimiz
-          </motion.h2>
-          <motion.p
-            variants={itemVariants}
-            className="mt-1 text-xs sm:text-sm text-[#5D4037]"
-          >
-            {activeCategoryMeta.subtitle}
-          </motion.p>
-        </motion.div>
+        {/* Sade Bölüm Başlığı (yalnızca başlık görünür) */}
+        <h2 className="text-center font-serif-display font-bold text-2xl sm:text-4xl text-[#2C1810] tracking-tight text-balance mb-5 sm:mb-7">
+          Lezzetlerimiz
+        </h2>
 
-        {/* Kategori Sekmeleri */}
+        {/* Yapışkan Kategori Sekmeleri */}
         <CategoryTabs
           categories={CATEGORIES}
           activeTab={activeTab}
@@ -199,71 +211,40 @@ export const Catalog: React.FC = () => {
           prefersReducedMotion={prefersReducedMotion}
         />
 
-        {/* Tabak Halka Seviyesi Göstergesi (Mobilde 2x2 Izgara, Tablet/Masaüstünde Tek Satır, >= 4.5:1 Kontrast) */}
-        <div
-          aria-label="Tabak halkası fiyat grubu göstergesi"
-          className="-mt-4 md:-mt-5 mb-3 md:mb-2.5 flex flex-col md:flex-row md:flex-wrap lg:flex-nowrap items-center justify-center gap-y-1.5 md:gap-x-5 text-[14px] leading-snug text-[#5D4037]"
-        >
-          <span className="font-semibold text-[#3B2218] whitespace-nowrap">
-            Halka rengi = fiyat grubu:
-          </span>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 md:flex md:flex-wrap lg:flex-nowrap md:items-center md:justify-center md:gap-x-5">
-            {CONVEYOR_TIERS.map((tier) => (
-              <span
-                key={tier.id}
-                className="inline-flex items-center gap-2 whitespace-nowrap"
-              >
-                <span
-                  aria-hidden="true"
-                  className={`w-[14px] h-[14px] rounded-full shrink-0 ${tier.dotClassName}`}
-                />
-                <span>
-                  <strong className="font-semibold text-[#3B2218]">
-                    {tier.label}
-                  </strong>{' '}
-                  {SHOW_PRICES ? (
-                    <>
-                      · <span className="tabular-nums">{tier.rangeLabel}</span>
-                    </>
-                  ) : (
-                    <span className="font-medium text-[#5D4037]">
-                      ({tier.tryMarks})
-                    </span>
-                  )}
-                </span>
-              </span>
-            ))}
-          </div>
+        {/* Ekran okuyucular için sekme değişim duyurusu */}
+        <div role="status" aria-live="polite" className="sr-only">
+          {tabAnnouncement}
         </div>
 
-        {/* Fizik Tabanlı Mermer Pastane Vitrini (Kontroller merkez panelin / mobil alt kartın altında) */}
+        {/* Gerçek Cam Pastane Vitrini */}
         <div
           id={`tabpanel-${activeTab}`}
           role="tabpanel"
           aria-labelledby={`tab-${activeTab}`}
           tabIndex={0}
-          className="focus:outline-none focus-visible:outline-2 focus-visible:outline-[#B8742E] focus-visible:outline-offset-2 rounded-[36px]"
+          className="focus:outline-none focus-visible:outline-2 focus-visible:outline-[#B8742E] focus-visible:outline-offset-4 rounded-[24px]"
         >
-          <ConveyorBeltStage
-            categoryLabel={CATEGORY_TAB_LABELS[activeTab] ?? activeCategoryMeta.label}
+          <VitrinShowcase
+            category={activeTab}
             products={filteredProducts}
-            selectedProductId={selectedProduct?.id ?? null}
-            focusRequest={focusRequest}
             prefersReducedMotion={prefersReducedMotion}
-            showPrices={SHOW_PRICES}
+            registerProductTrigger={registerProductTrigger}
             onSelectProduct={handleOpenProductModal}
           />
         </div>
       </div>
 
-      {/* FLIP Animasyonlu Ürün Detay Penceresi */}
+      {/* Yerinden Büyüyen Sade Hızlı Bakış Penceresi */}
       <ProductDetailModal
         product={selectedProduct}
         sourceRect={dialogSourceRect}
-        showPrices={SHOW_PRICES}
+        getReturnRect={getReturnRect}
+        hasMultipleProducts={filteredProducts.length > 1}
+        onPrevProduct={() => handleStepProduct(-1)}
+        onNextProduct={() => handleStepProduct(1)}
         onClose={handleCloseModal}
         prefersReducedMotion={prefersReducedMotion}
       />
-    </motion.section>
+    </section>
   );
 };
