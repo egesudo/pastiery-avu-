@@ -55,6 +55,7 @@ export interface SiteConfig {
     logoFallback: string;
     storefront: string;
     storefrontFallback: string;
+    artisanShowcase: string;
     interiorImage: string;
     interiorImageFallback: string;
     interiorVideo: string;
@@ -93,6 +94,7 @@ export const siteConfig: SiteConfig = {
     logoFallback: '/assets/aistudio/logo-lowres-source_3d7993d4.png',
     storefront: '/images/storefront.jpg',
     storefrontFallback: '/assets/aistudio/storefront_cd82becb.jpg',
+    artisanShowcase: '/assets/aistudio/WhatsApp_Image_2026-12-07_at_21.15.10_0e9cadc7.jpeg',
     interiorImage: '/images/interior.webp',
     interiorImageFallback: '/assets/aistudio/interior_b9f75ac5.webp',
     interiorVideo: '/video/interior.mp4',

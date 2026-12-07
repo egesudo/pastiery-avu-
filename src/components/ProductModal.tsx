@@ -31,7 +31,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
   products,
   onSelectProduct,
 }) => {
-  const [selectedPortion, setSelectedPortion] = useState<CakePortion>('7-8');
+  const [selectedPortion, setSelectedPortion] = useState<CakePortion>('4-6');
   const [imgSrc, setImgSrc] = useState<string | undefined>(product?.image);
   const [imgError, setImgError] = useState<boolean>(false);
   const [isZoomed, setIsZoomed] = useState<boolean>(false);
@@ -54,7 +54,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
 
   useEffect(() => {
     if (product) {
-      setSelectedPortion(product.portions?.[0] ?? '7-8');
+      setSelectedPortion(product.portions?.[0] ?? '4-6');
       setImgSrc(product.image);
       setImgError(false);
       setIsZoomed(false);

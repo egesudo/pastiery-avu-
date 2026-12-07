@@ -1,9 +1,23 @@
 import { buildWhatsAppUrl } from '../../config/site';
 
+export interface ProductWhatsAppOption {
+  portionLabel?: string;
+  price?: number;
+}
+
 /**
- * İşletmenin mevcut WhatsApp sabiti üzerinden ürün adı ile hazır bilgi mesajı bağlantısı üretir.
+ * İşletmenin mevcut WhatsApp sabiti üzerinden ürün adı ve varsa seçilen
+ * porsiyon/fiyat bilgisiyle hazır WhatsApp sipariş veya bilgi mesajı üretir.
  */
-export function buildProductWhatsAppUrl(productName: string): string {
+export function buildProductWhatsAppUrl(
+  productName: string,
+  option?: ProductWhatsAppOption
+): string {
+  if (option?.portionLabel && typeof option.price === 'number') {
+    return buildWhatsAppUrl(
+      `Merhaba, ${productName} (${option.portionLabel} · ${option.price} TL) sipariş etmek istiyorum.`
+    );
+  }
   return buildWhatsAppUrl(
     `Merhaba, ${productName} hakkında bilgi almak istiyorum.`
   );

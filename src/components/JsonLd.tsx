@@ -1,6 +1,11 @@
 import React from 'react';
 import { siteConfig } from '../config/site';
 import {
+  SHOP_LAT,
+  SHOP_LNG,
+  SHOP_PHONE_TEL,
+} from './LocationContact';
+import {
   TRUSTED_FACEBOOK_HOSTS,
   TRUSTED_INSTAGRAM_HOSTS,
   sanitizeOriginUrl,
@@ -9,7 +14,7 @@ import {
 } from '../utils/security';
 
 /**
- * Schema.org Bakery JSON-LD yapılandırılmış verisi.
+ * Schema.org LocalBusiness (Bakery) JSON-LD yapılandırılmış verisi.
  * Tüm köken ve dış URL'ler doğrulanır; HTML kırılım karakterleri güvenli serileştirilir.
  */
 export const JsonLd: React.FC = () => {
@@ -24,28 +29,46 @@ export const JsonLd: React.FC = () => {
     name: siteConfig.name,
     alternateName: siteConfig.alternateName,
     url: origin,
+    telephone: SHOP_PHONE_TEL,
     logo: `${origin}${siteConfig.assets.logoFallback}`,
     image: `${origin}${siteConfig.assets.storefrontFallback}`,
     address: {
       '@type': 'PostalAddress',
-      streetAddress: siteConfig.addressStructured.streetAddress,
-      addressLocality: siteConfig.addressStructured.addressLocality,
-      addressRegion: siteConfig.addressStructured.addressRegion,
-      postalCode: siteConfig.addressStructured.postalCode,
-      addressCountry: siteConfig.addressStructured.addressCountry,
+      streetAddress: 'Karadut Sokağı No:14',
+      addressLocality: 'Halkalı Merkez, Küçükçekmece',
+      addressRegion: 'İstanbul',
+      postalCode: '34303',
+      addressCountry: 'TR',
     },
+    openingHoursSpecification: [
+      {
+        '@type': 'OpeningHoursSpecification',
+        dayOfWeek: [
+          'Monday',
+          'Tuesday',
+          'Wednesday',
+          'Thursday',
+          'Friday',
+          'Saturday',
+          'Sunday',
+        ],
+        opens: '09:00',
+        closes: '23:59',
+      },
+    ],
   };
 
   if (
-    siteConfig.whatsappNumber &&
-    !siteConfig.whatsappNumber.includes('X') &&
-    siteConfig.whatsappNumber.trim().length >= 10
+    typeof SHOP_LAT === 'number' &&
+    Number.isFinite(SHOP_LAT) &&
+    typeof SHOP_LNG === 'number' &&
+    Number.isFinite(SHOP_LNG)
   ) {
-    schema.telephone = `+${siteConfig.whatsappNumber.replace(/^\+/, '')}`;
-  }
-
-  if (siteConfig.hours?.display) {
-    schema.openingHours = siteConfig.hours.display;
+    schema.geo = {
+      '@type': 'GeoCoordinates',
+      latitude: SHOP_LAT,
+      longitude: SHOP_LNG,
+    };
   }
 
   const sameAs: string[] = [];

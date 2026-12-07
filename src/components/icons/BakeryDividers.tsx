@@ -198,7 +198,7 @@ export const PastrySectionWave: React.FC<PastrySectionWaveProps> = React.memo(
 
     const wrapperBg =
       variant === 'yuva-lezzet'
-        ? 'bg-[#F4EDE2]'
+        ? 'bg-[#EAF0E2]'
         : 'bg-[#FBF7F0]';
 
     return (
@@ -232,7 +232,7 @@ export const PastrySectionWave: React.FC<PastrySectionWaveProps> = React.memo(
 
               <path
                 d="M-120,74 C110,44 270,94 460,70 C650,46 820,88 1020,60 C1210,34 1370,82 1560,62 L1560,114 L-120,114 Z"
-                fill="#F4EDE2"
+                fill="#EAF0E2"
               />
               <path
                 d="M-120,74 C110,44 270,94 460,70 C650,46 820,88 1020,60 C1210,34 1370,82 1560,62"
@@ -295,7 +295,7 @@ export const PastrySectionWave: React.FC<PastrySectionWaveProps> = React.memo(
 
               <path
                 d="M-120,76 C120,50 280,92 470,70 C670,48 840,90 1040,64 C1220,40 1380,82 1560,66 L1560,114 L-120,114 Z"
-                fill="#FAF6F0"
+                fill="#F4EBDD"
               />
               <path
                 d="M-120,76 C120,50 280,92 470,70 C670,48 840,90 1040,64 C1220,40 1380,82 1560,66"

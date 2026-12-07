@@ -320,6 +320,22 @@ export const VitrinShowcase: React.FC<VitrinShowcaseProps> = ({
                         ? 'is-shown'
                         : '';
 
+                  const minCakePrice =
+                    product.category === 'yas-pasta' && product.priceByPortion
+                      ? Math.min(...Object.values(product.priceByPortion))
+                      : null;
+                  const fixedPrice =
+                    minCakePrice === null && typeof product.price === 'number'
+                      ? product.price
+                      : null;
+                  const shelfUnitLabel =
+                    fixedPrice !== null
+                      ? product.weight ??
+                        (product.priceUnit?.startsWith('Porsiyon')
+                          ? 'Porsiyon'
+                          : product.priceUnit ?? '')
+                      : '';
+
                   return (
                     <div
                       key={product.id}
@@ -330,7 +346,13 @@ export const VitrinShowcase: React.FC<VitrinShowcaseProps> = ({
                         ref={setSlotRefs(product.id)}
                         type="button"
                         onClick={() => handleOpenProduct(product)}
-                        aria-label={`${product.name}, hızlı bakış`}
+                        aria-label={
+                          minCakePrice !== null
+                            ? `${product.name}, ${minCakePrice} TL'den başlayan fiyatlarla, boyut seçimi`
+                            : fixedPrice !== null
+                              ? `${product.name}, ${shelfUnitLabel ? `${shelfUnitLabel}, ` : ''}${fixedPrice} TL, sipariş detayları`
+                              : `${product.name}, hızlı bakış`
+                        }
                         className="vitrin-plate-btn group w-full min-h-[44px] py-1 flex flex-col items-center text-center cursor-pointer rounded-2xl focus-visible:outline-2 focus-visible:outline-[#B8742E] focus-visible:outline-offset-4"
                       >
                         {/* Yuvarlak Tabak (masaüstünde >=160px, tek tip ince krem-altın kenar) */}
@@ -359,6 +381,35 @@ export const VitrinShowcase: React.FC<VitrinShowcaseProps> = ({
                         <span className="block w-full max-w-[230px] px-0.5 font-serif-display font-semibold text-[14px] sm:text-[15px] leading-[1.3] text-[#3B2218] text-balance">
                           {product.name}
                         </span>
+
+                        {/* Yaş Pasta Başlangıç Fiyatı */}
+                        {minCakePrice !== null && (
+                          <span className="mt-1 inline-flex items-baseline gap-0.5 text-[13px] sm:text-[13.5px] leading-none tabular-nums text-[#7A4B1B] whitespace-nowrap">
+                            <span className="font-semibold">{minCakePrice} TL</span>
+                            <span className="text-[11.5px] sm:text-[12px] font-medium text-[#5D4037]">
+                              ’den
+                            </span>
+                          </span>
+                        )}
+
+                        {/* Ekler, Kuru Pasta & Sütlü Tatlılar Birim ve Sabit Fiyat */}
+                        {fixedPrice !== null && (
+                          <span className="mt-1 inline-flex items-baseline gap-1 text-[12.5px] sm:text-[13.5px] leading-none tabular-nums whitespace-nowrap">
+                            {shelfUnitLabel && (
+                              <>
+                                <span className="font-medium text-[#5D4037]">
+                                  {shelfUnitLabel}
+                                </span>
+                                <span aria-hidden="true" className="text-[#C8A24A]">
+                                  ·
+                                </span>
+                              </>
+                            )}
+                            <span className="font-semibold text-[#7A4B1B]">
+                              {fixedPrice} TL
+                            </span>
+                          </span>
+                        )}
                       </button>
                     </div>
                   );

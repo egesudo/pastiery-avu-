@@ -346,6 +346,10 @@ h1, h2, h3, h4, .font-serif-display {
     transition: none !important;
     transform: none !important;
   }
+  .shop-pin-body:hover,
+  .shop-pin-body:focus-visible {
+    transform: none !important;
+  }
   .shop-pin-ripple-ring {
     opacity: 0 !important;
   }
@@ -354,12 +358,12 @@ h1, h2, h3, h4, .font-serif-display {
 /* Konum & İletişim Leaflet (OpenStreetMap) sıcak pastane harita teması */
 .pastry-leaflet-map {
   isolation: isolate;
-  background-color: #f6eedc;
-  font-family: var(--font-sans);
+  background-color: #fff9ef;
+  font-family: "Lato", var(--font-sans), sans-serif;
 }
 
 .pastry-leaflet-map .leaflet-tile-pane {
-  filter: sepia(0.22) saturate(0.78) hue-rotate(-8deg) brightness(1.04) contrast(0.98);
+  filter: sepia(0.2) saturate(0.85) hue-rotate(-6deg) contrast(0.96);
 }
 
 .pastry-leaflet-map .leaflet-control-zoom {
@@ -376,13 +380,13 @@ h1, h2, h3, h4, .font-serif-display {
   width: 44px !important;
   height: 44px !important;
   line-height: 42px !important;
-  border-radius: 9999px !important;
-  background-color: #fff8ec !important;
-  color: #3b2314 !important;
-  border: 1px solid rgba(59, 35, 20, 0.2) !important;
-  box-shadow: 0 6px 16px -4px rgba(59, 35, 20, 0.18) !important;
+  border-radius: 12px !important;
+  background-color: #fff9ef !important;
+  color: #493126 !important;
+  border: 1px solid #d9c5a5 !important;
+  box-shadow: 0 6px 16px -6px rgba(73, 49, 38, 0.2) !important;
   font-size: 18px !important;
-  font-weight: 600 !important;
+  font-weight: 700 !important;
   display: inline-flex !important;
   align-items: center;
   justify-content: center;
@@ -391,8 +395,8 @@ h1, h2, h3, h4, .font-serif-display {
 }
 
 .pastry-leaflet-map .leaflet-control-zoom a:hover {
-  background-color: #f3dfb5 !important;
-  color: #3b2314 !important;
+  background-color: #f4ebdd !important;
+  color: #493126 !important;
 }
 
 .pastry-leaflet-map .leaflet-control-zoom a:active {
@@ -405,20 +409,20 @@ h1, h2, h3, h4, .font-serif-display {
 }
 
 .pastry-leaflet-map .leaflet-control-attribution {
-  background-color: rgba(255, 248, 236, 0.92) !important;
-  color: #3b2314 !important;
-  border: 1px solid rgba(59, 35, 20, 0.14);
-  border-radius: 9999px;
+  background-color: rgba(255, 249, 239, 0.94) !important;
+  color: #493126 !important;
+  border: 1px solid #d9c5a5;
+  border-radius: 10px;
   padding: 3px 10px !important;
   margin: 0 0 12px 12px !important;
   font-size: 11px !important;
   line-height: 1.4 !important;
-  box-shadow: 0 2px 8px rgba(59, 35, 20, 0.08);
+  box-shadow: 0 2px 8px rgba(73, 49, 38, 0.08);
 }
 
 .pastry-leaflet-map .leaflet-control-attribution a {
-  color: #7a4a2b !important;
-  font-weight: 600;
+  color: #627638 !important;
+  font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -432,18 +436,26 @@ h1, h2, h3, h4, .font-serif-display {
 
 @keyframes shopPinDrop {
   0% {
-    transform: translate3d(0, -52px, 0) scaleX(0.94) scaleY(1.06);
+    transform: translate3d(0, -60px, 0) scaleX(0.94) scaleY(1.06);
     opacity: 0;
   }
-  20% {
+  16% {
     opacity: 1;
   }
-  62% {
-    transform: translate3d(0, 0, 0) scaleX(1.1) scaleY(0.85);
+  50% {
+    transform: translate3d(0, 0, 0) scaleX(1.1) scaleY(0.86);
     opacity: 1;
   }
-  80% {
-    transform: translate3d(0, -7px, 0) scaleX(0.96) scaleY(1.04);
+  68% {
+    transform: translate3d(0, -11px, 0) scaleX(0.96) scaleY(1.04);
+    opacity: 1;
+  }
+  82% {
+    transform: translate3d(0, 0, 0) scaleX(1.04) scaleY(0.94);
+    opacity: 1;
+  }
+  92% {
+    transform: translate3d(0, -3px, 0) scaleX(0.99) scaleY(1.01);
     opacity: 1;
   }
   100% {
@@ -454,20 +466,24 @@ h1, h2, h3, h4, .font-serif-display {
 
 @keyframes shopPinShadowDrop {
   0% {
-    transform: scale(0.42);
+    transform: translateX(-50%) scale(0.35);
     opacity: 0;
   }
-  62% {
-    transform: scale(1.16);
+  50% {
+    transform: translateX(-50%) scale(1.15);
     opacity: 0.34;
   }
-  80% {
-    transform: scale(0.84);
-    opacity: 0.18;
+  68% {
+    transform: translateX(-50%) scale(0.82);
+    opacity: 0.16;
+  }
+  82% {
+    transform: translateX(-50%) scale(1.06);
+    opacity: 0.3;
   }
   100% {
-    transform: scale(1);
-    opacity: 0.26;
+    transform: translateX(-50%) scale(1);
+    opacity: 0.28;
   }
 }
 
@@ -537,6 +553,12 @@ h1, h2, h3, h4, .font-serif-display {
 .shop-pin-body {
   transform-origin: 50% 100%;
   will-change: transform, opacity;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.shop-pin-body:hover,
+.shop-pin-body:focus-visible {
+  transform: translate3d(0, -4px, 0);
 }
 
 .shop-pin-body--hidden {
@@ -544,11 +566,11 @@ h1, h2, h3, h4, .font-serif-display {
 }
 
 .shop-pin-body--drop {
-  animation: shopPinDrop 600ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: shopPinDrop 900ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .shop-pin-body--bounce {
-  animation: shopPinBounce 600ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: shopPinBounce 520ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .shop-pin-shadow {
@@ -561,11 +583,11 @@ h1, h2, h3, h4, .font-serif-display {
 }
 
 .shop-pin-shadow--drop {
-  animation: shopPinShadowDrop 600ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: shopPinShadowDrop 900ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .shop-pin-shadow--bounce {
-  animation: shopPinShadowBounce 600ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: shopPinShadowBounce 520ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .shop-pin-ripple-ring {
@@ -584,57 +606,57 @@ h1, h2, h3, h4, .font-serif-display {
   animation: mapInfoCardIn 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Sıcak Yuva, Taze Tezgâh pastane vitrini sade animasyonları */
+/* Fiziksel Mağaza Sunumu: Warm Artisan + Modern Editorial */
+.font-editorial-serif {
+  font-family: "Cormorant Garamond", Georgia, serif;
+}
+
+.font-editorial-sans {
+  font-family: "Lato", var(--font-sans), sans-serif;
+}
+
+.atmosfer-pistachio-canvas {
+  background-color: #eaf0e2;
+  background-image:
+    radial-gradient(
+      ellipse 78% 74% at 50% 42%,
+      rgba(243, 247, 237, 0.92) 0%,
+      rgba(234, 240, 226, 0.96) 58%,
+      rgba(224, 233, 212, 1) 100%
+    );
+}
+
 .atmosfer-reveal {
-  clip-path: inset(0 100% 0 0);
-  opacity: 0.35;
-  transition: clip-path 600ms cubic-bezier(0.22, 1, 0.36, 1), opacity 420ms ease-out;
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+  transition:
+    opacity 360ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .atmosfer-reveal.is-revealed {
-  clip-path: inset(0 0 0 0);
   opacity: 1;
+  transform: translate3d(0, 0, 0);
 }
 
-.atmosfer-bento-card {
-  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1);
+.atmosfer-editorial-card {
+  transition:
+    transform 350ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 350ms ease,
+    box-shadow 350ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.atmosfer-side-card {
-  box-shadow: 0 14px 30px -10px rgba(36, 19, 11, 0.16), 0 4px 12px -4px rgba(36, 19, 11, 0.08);
-}
-
-@media (min-width: 1024px) {
-  .atmosfer-side-card {
-    box-shadow: 0 20px 44px -10px rgba(36, 19, 11, 0.24), 0 8px 18px -6px rgba(36, 19, 11, 0.12);
-  }
+.atmosfer-editorial-media {
+  transition: transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (hover: hover) {
-  .atmosfer-bento-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 18px 36px -8px rgba(62, 39, 35, 0.18);
+  .atmosfer-editorial-card:hover {
+    border-color: #C7AD84;
+    box-shadow: 0 14px 30px -14px rgba(73, 49, 38, 0.16);
   }
-  .atmosfer-side-card:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 24px 50px -10px rgba(36, 19, 11, 0.28), 0 10px 22px -6px rgba(36, 19, 11, 0.14);
-  }
-}
-
-@keyframes atmosferExteriorZoom {
-  from {
-    transform: scale(1);
-  }
-  to {
-    transform: scale(1.06);
-  }
-}
-
-@supports (animation-timeline: view()) {
-  .atmosfer-exterior-scroll-zoom {
-    animation: atmosferExteriorZoom linear both;
-    animation-timeline: view();
-    animation-range: entry 15% exit 85%;
+  .atmosfer-editorial-card:hover .atmosfer-editorial-media {
+    transform: scale(1.025);
   }
 }
 
@@ -644,11 +666,11 @@ h1, h2, h3, h4, .font-serif-display {
     opacity: 0.72;
   }
   70% {
-    transform: scale(1.85);
+    transform: scale(1.8);
     opacity: 0;
   }
   100% {
-    transform: scale(1.85);
+    transform: scale(1.8);
     opacity: 0;
   }
 }
@@ -657,18 +679,66 @@ h1, h2, h3, h4, .font-serif-display {
   animation: atmosferHotspotPulse 1.8s cubic-bezier(0.22, 1, 0.36, 1) 2 forwards;
 }
 
+.atmosfer-triptych {
+  transition: transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.atmosfer-triptych.is-gallery-resting {
+  transform: translate3d(0, 4px, 0);
+}
+
+.atmosfer-triptych.is-gallery-focused {
+  transform: translate3d(0, 0, 0);
+}
+
+@keyframes chocolateDripPour {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -34%, 0) scaleY(0.28);
+  }
+  38% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scaleY(1.06);
+  }
+  72% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scaleY(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scaleY(1);
+  }
+}
+
+.chocolate-drip-trim {
+  transform-origin: top center;
+  will-change: transform, opacity;
+  opacity: 0;
+  transform: translate3d(0, -34%, 0) scaleY(0.28);
+}
+
+.chocolate-drip-trim.is-dripping {
+  animation: chocolateDripPour 650ms cubic-bezier(0.22, 1, 0.36, 1) var(--drip-delay, 0ms) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .atmosfer-reveal {
-    clip-path: inset(0 0 0 0) !important;
     opacity: 1 !important;
+    transform: none !important;
     transition: none !important;
   }
-  .atmosfer-bento-card,
-  .atmosfer-side-card,
-  .atmosfer-exterior-scroll-zoom,
-  .atmosfer-hotspot-ring {
+  .atmosfer-editorial-card,
+  .atmosfer-editorial-media,
+  .atmosfer-hotspot-ring,
+  .atmosfer-triptych,
+  .chocolate-drip-trim,
+  .chocolate-drip-trim.is-dripping {
     animation: none !important;
     transition: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
+  .atmosfer-editorial-card:hover .atmosfer-editorial-media {
     transform: none !important;
   }
   .atmosfer-hotspot-ring {
@@ -837,14 +907,14 @@ h1, h2, h3, h4, .font-serif-display {
   transform: scaleX(1);
 }
 
-.footer-notebook-paper {
-  background-color: #f5efe4;
+.footer-pistachio-canvas {
+  background-color: #1f3d1b;
   background-image:
     radial-gradient(
-      ellipse 72% 78% at 50% 48%,
-      rgba(252, 248, 241, 0.92) 0%,
-      rgba(245, 239, 228, 0.78) 62%,
-      rgba(236, 226, 210, 0.85) 100%
+      ellipse 78% 82% at 50% 42%,
+      rgba(44, 86, 37, 0.72) 0%,
+      rgba(31, 61, 27, 0.94) 64%,
+      rgba(22, 46, 19, 1) 100%
     );
 }
 

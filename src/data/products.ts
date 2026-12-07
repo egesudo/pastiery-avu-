@@ -4,7 +4,26 @@ export type ProductCategory =
   | 'kuru-pasta'
   | 'sutlu-tatlilar';
 
-export type CakePortion = '7-8' | '10-12';
+export type CakePortion = '4-6' | '7-8' | '10-12';
+
+export interface CakePortionOption {
+  id: CakePortion;
+  shortRange: string;
+  label: string;
+  price: number;
+}
+
+export const YAS_PASTA_PORTIONS: readonly CakePortionOption[] = [
+  { id: '4-6', shortRange: '4-6', label: '4-6 kişilik', price: 1450 },
+  { id: '7-8', shortRange: '7-8', label: '7-8 kişilik', price: 1800 },
+  { id: '10-12', shortRange: '10-12', label: '10-12 kişilik', price: 2000 },
+] as const;
+
+export const YAS_PASTA_PRICES: Record<CakePortion, number> = {
+  '4-6': 1450,
+  '7-8': 1800,
+  '10-12': 2000,
+};
 
 export type ProductFlavorTheme =
   | 'pistachio-cocoa'
@@ -73,7 +92,7 @@ export interface Product {
   image?: string;
   verified: boolean;
   flavorTheme: ProductFlavorTheme;
-  /** Yaş pasta gibi çoklu porsiyonlarda temsili TL fiyat */
+  /** Yaş pasta gibi çoklu porsiyonlarda sabit TL fiyat */
   priceByPortion?: Record<CakePortion, number>;
   /** Tek porsiyon veya sabit gramajlı ürünlerde temsili TL fiyat */
   price?: number;
@@ -93,7 +112,7 @@ export const CATEGORIES: CategoryMeta[] = [
   {
     id: 'yas-pasta',
     label: 'Yaş Pastalar',
-    subtitle: 'Özel anlar ve kutlamalar için iki farklı boy seçeneğiyle hazırlanan yaş pastalar',
+    subtitle: 'Özel anlar ve kutlamalar için üç farklı boy seçeneğiyle hazırlanan yaş pastalar',
   },
   {
     id: 'ekler-ibiza',
@@ -172,13 +191,13 @@ export const PRODUCT_IMAGE_FALLBACKS: Record<string, string> = {
 };
 
 export const PRODUCTS: Product[] = [
-  // 1. YAŞ PASTALAR (9 ürün - tümü verified: true, portions: ['7-8', '10-12'])
+  // 1. YAŞ PASTALAR (9 ürün - tümü verified: true, portions: ['4-6', '7-8', '10-12'])
   {
     id: 'antep-fistikli-cikolatali-pasta',
     name: 'Antep Fıstıklı Çikolatalı Pasta',
     category: 'yas-pasta',
-    portions: ['7-8', '10-12'],
-    priceByPortion: { '7-8': 860, '10-12': 1150 },
+    portions: ['4-6', '7-8', '10-12'],
+    priceByPortion: YAS_PASTA_PRICES,
     description: 'Antep fıstığı ve çikolata katmanlarıyla hazırlanan yaş pasta.',
     image: '/products/antep-fistikli-cikolatali-pasta.jpg',
     verified: true,
@@ -196,8 +215,8 @@ export const PRODUCTS: Product[] = [
     id: 'antep-fistikli-frambuaz-muz-cikolatali-pasta',
     name: 'Antep Fıstıklı Frambuaz Muz Çikolatalı Pasta',
     category: 'yas-pasta',
-    portions: ['7-8', '10-12'],
-    priceByPortion: { '7-8': 880, '10-12': 1180 },
+    portions: ['4-6', '7-8', '10-12'],
+    priceByPortion: YAS_PASTA_PRICES,
     description: 'Antep fıstığı, frambuaz, muz ve çikolata uyumuyla hazırlanan yaş pasta.',
     image: '/products/antep-fistikli-frambuaz-muz-cikolatali-pasta.jpg',
     verified: true,
@@ -214,8 +233,8 @@ export const PRODUCTS: Product[] = [
     id: 'findik-cikolatali-pasta',
     name: 'Fındık Çikolatalı Pasta',
     category: 'yas-pasta',
-    portions: ['7-8', '10-12'],
-    priceByPortion: { '7-8': 810, '10-12': 1080 },
+    portions: ['4-6', '7-8', '10-12'],
+    priceByPortion: YAS_PASTA_PRICES,
     description: 'Fındık parçaları ve çikolatalı krema ile hazırlanan yaş pasta.',
     image: '/products/findik-cikolatali-pasta.jpg',
     verified: true,
@@ -232,8 +251,8 @@ export const PRODUCTS: Product[] = [
     id: 'profiterollu-cikolatali-pasta',
     name: 'Profiterollü Çikolatalı Pasta',
     category: 'yas-pasta',
-    portions: ['7-8', '10-12'],
-    priceByPortion: { '7-8': 840, '10-12': 1120 },
+    portions: ['4-6', '7-8', '10-12'],
+    priceByPortion: YAS_PASTA_PRICES,
     description: 'Profiterol topları ve yoğun çikolata kaplamasıyla hazırlanan yaş pasta.',
     image: '/products/profiterollu-cikolatali-pasta.jpg',
     verified: true,
@@ -250,8 +269,8 @@ export const PRODUCTS: Product[] = [
     id: 'cilek-muz-cikolatali-pasta',
     name: 'Çilek Muz Çikolatalı Pasta',
     category: 'yas-pasta',
-    portions: ['7-8', '10-12'],
-    priceByPortion: { '7-8': 790, '10-12': 1060 },
+    portions: ['4-6', '7-8', '10-12'],
+    priceByPortion: YAS_PASTA_PRICES,
     description: 'Çilek, muz dilimleri ve çikolata kremasıyla hazırlanan yaş pasta.',
     image: '/products/cilek-muz-cikolatali-pasta.jpg',
     verified: true,
@@ -268,8 +287,8 @@ export const PRODUCTS: Product[] = [
     id: 'orman-meyveli-cikolatali-pasta',
     name: 'Orman Meyveli Çikolatalı Pasta',
     category: 'yas-pasta',
-    portions: ['7-8', '10-12'],
-    priceByPortion: { '7-8': 820, '10-12': 1090 },
+    portions: ['4-6', '7-8', '10-12'],
+    priceByPortion: YAS_PASTA_PRICES,
     description: 'Seçilmiş orman meyveleri ve çikolatalı krema ile hazırlanan yaş pasta.',
     image: '/products/orman-meyveli-cikolatali-pasta.jpg',
     verified: true,
@@ -286,8 +305,8 @@ export const PRODUCTS: Product[] = [
     id: 'beyaz-inci-pasta',
     name: 'Beyaz İnci Pasta',
     category: 'yas-pasta',
-    portions: ['7-8', '10-12'],
-    priceByPortion: { '7-8': 800, '10-12': 1070 },
+    portions: ['4-6', '7-8', '10-12'],
+    priceByPortion: YAS_PASTA_PRICES,
     description: 'Zarif beyaz krema dokusu ve özel sunumuyla hazırlanan yaş pasta.',
     image: '/products/beyaz-inci-pasta.jpg',
     verified: true,
@@ -304,8 +323,8 @@ export const PRODUCTS: Product[] = [
     id: 'frambuaz-muz-vanilyali-pasta',
     name: 'Frambuaz Muz Vanilyalı Pasta',
     category: 'yas-pasta',
-    portions: ['7-8', '10-12'],
-    priceByPortion: { '7-8': 780, '10-12': 1040 },
+    portions: ['4-6', '7-8', '10-12'],
+    priceByPortion: YAS_PASTA_PRICES,
     description: 'Frambuaz, muz ve vanilyalı krema katmanlarıyla hazırlanan yaş pasta.',
     image: '/products/frambuaz-muz-vanilyali-pasta.jpg',
     verified: true,
@@ -322,8 +341,8 @@ export const PRODUCTS: Product[] = [
     id: 'kus-yuvasi-pasta',
     name: 'Kuş Yuvası Pasta',
     category: 'yas-pasta',
-    portions: ['7-8', '10-12'],
-    priceByPortion: { '7-8': 850, '10-12': 1140 },
+    portions: ['4-6', '7-8', '10-12'],
+    priceByPortion: YAS_PASTA_PRICES,
     description: 'Özel kuş yuvası formunda çikolatalı krema dokusuyla hazırlanan yaş pasta.',
     image: '/products/kus-yuvasi-pasta.jpg',
     verified: true,
@@ -343,7 +362,7 @@ export const PRODUCTS: Product[] = [
     name: 'Karışık Ekler (500 GR)',
     category: 'ekler-ibiza',
     weight: '500 GR',
-    price: 340,
+    price: 800,
     priceUnit: '500 GR Kutu',
     description: 'Farklı sos ve krema çeşitlerinden oluşan 500 gramlık karışık ekler kutusu.',
     image: '/products/karisik-ekler-500gr.jpg',
@@ -361,8 +380,9 @@ export const PRODUCTS: Product[] = [
     id: 'klasik-cikolatali-ekler',
     name: 'Klasik Çikolatalı Ekler',
     category: 'ekler-ibiza',
-    price: 190,
-    priceUnit: 'Porsiyon (4 Adet)',
+    weight: '500 GR',
+    price: 800,
+    priceUnit: '500 GR Kutu',
     description: 'İçi krema dolgulu, üzeri klasik çikolata kaplamalı ekler.',
     image: '/products/klasik-cikolatali-ekler.jpg',
     verified: true,
@@ -378,8 +398,9 @@ export const PRODUCTS: Product[] = [
     id: 'orman-meyveli-ekler',
     name: 'Orman Meyveli Ekler',
     category: 'ekler-ibiza',
-    price: 205,
-    priceUnit: 'Porsiyon (4 Adet)',
+    weight: '500 GR',
+    price: 800,
+    priceUnit: '500 GR Kutu',
     description: 'Orman meyveli sos kaplaması ve yumuşak krema dolgusuyla hazırlanan ekler.',
     image: '/products/orman-meyveli-ekler.jpg',
     verified: true,
@@ -395,8 +416,9 @@ export const PRODUCTS: Product[] = [
     id: 'frambuazli-ekler',
     name: 'Frambuazlı Ekler',
     category: 'ekler-ibiza',
-    price: 205,
-    priceUnit: 'Porsiyon (4 Adet)',
+    weight: '500 GR',
+    price: 800,
+    priceUnit: '500 GR Kutu',
     description: 'Canlı frambuaz kaplaması ve kremasıyla hazırlanan ekler.',
     image: '/products/frambuazli-ekler.jpg',
     verified: true,
@@ -412,8 +434,9 @@ export const PRODUCTS: Product[] = [
     id: 'lotuslu-ekler',
     name: 'Lotuslu Ekler',
     category: 'ekler-ibiza',
-    price: 220,
-    priceUnit: 'Porsiyon (4 Adet)',
+    weight: '500 GR',
+    price: 800,
+    priceUnit: '500 GR Kutu',
     description: 'Lotus bisküvi kreması ve parçacıklarıyla hazırlanan ekler.',
     image: '/products/lotuslu-ekler.jpg',
     verified: true,
@@ -429,8 +452,9 @@ export const PRODUCTS: Product[] = [
     id: 'vanilyali-ekler',
     name: 'Vanilyalı Ekler',
     category: 'ekler-ibiza',
-    price: 190,
-    priceUnit: 'Porsiyon (4 Adet)',
+    weight: '500 GR',
+    price: 800,
+    priceUnit: '500 GR Kutu',
     description: 'Vanilyalı krema dolgusu ve beyaz sos kaplamasıyla hazırlanan ekler.',
     image: '/products/vanilyali-ekler.jpg',
     verified: true,
@@ -447,7 +471,7 @@ export const PRODUCTS: Product[] = [
     name: 'İbiza Tatlısı Muzlu (500 GR)',
     category: 'ekler-ibiza',
     weight: '500 GR',
-    price: 360,
+    price: 900,
     priceUnit: '500 GR Kutu',
     description: 'Muz dolgulu ve kakaolu sarma dokusuyla 500 gramlık İbiza tatlısı.',
     image: '/products/ibiza-tatlisi-muzlu-500gr.jpg',
@@ -466,7 +490,7 @@ export const PRODUCTS: Product[] = [
     name: 'Aile Boyu Karışık Ekler (1 KG)',
     category: 'ekler-ibiza',
     weight: '1 KG',
-    price: 650,
+    price: 1580,
     priceUnit: '1 KG Kutu',
     description: 'Paylaşımlık 1 kilogramlık kutuda farklı lezzetlerden oluşan karışık ekler.',
     image: '/products/aile-boyu-karisik-ekler-1kg.jpg',
@@ -486,7 +510,7 @@ export const PRODUCTS: Product[] = [
     name: 'Karışık Kuru Pasta (Tatlı & Tuzlu)',
     category: 'kuru-pasta',
     weight: '500 GR',
-    price: 290,
+    price: 750,
     priceUnit: '500 GR Kutu',
     description: 'Çay saatleri için bir arada sunulan tatlı ve tuzlu kuru pasta çeşitleri.',
     image: '/products/karisik-kuru-pasta.jpg',
@@ -505,7 +529,7 @@ export const PRODUCTS: Product[] = [
     name: 'Tuzlu Kuru Pasta Çeşitleri',
     category: 'kuru-pasta',
     weight: '500 GR',
-    price: 280,
+    price: 750,
     priceUnit: '500 GR Kutu',
     description: 'Günlük hazırlanan çeşitli tuzlu kuru pasta alternatifleri.',
     image: '/products/tuzlu-kuru-pasta-cesitleri.jpg',
@@ -523,7 +547,7 @@ export const PRODUCTS: Product[] = [
     name: 'Tatlı Çikolatalı & Marmelatlı Kuru Pasta',
     category: 'kuru-pasta',
     weight: '500 GR',
-    price: 300,
+    price: 750,
     priceUnit: '500 GR Kutu',
     description: 'Çikolata kaplamalı ve meyve marmelatlı tatlı kuru pasta çeşitleri.',
     image: '/products/cikolatali-marmelatli-kuru-pasta.jpg',
@@ -541,7 +565,7 @@ export const PRODUCTS: Product[] = [
     name: 'Geleneksel Un Kurabiyesi',
     category: 'kuru-pasta',
     weight: '500 GR',
-    price: 270,
+    price: 750,
     priceUnit: '500 GR Kutu',
     description: 'Pudra şekeri dokunuşuyla ağızda dağılan geleneksel un kurabiyesi.',
     image: '/products/un-kurabiyesi.jpg',
@@ -561,7 +585,7 @@ export const PRODUCTS: Product[] = [
     id: 'karamelli-trilece',
     name: 'Karamelli Trileçe',
     category: 'sutlu-tatlilar',
-    price: 195,
+    price: 340,
     priceUnit: 'Porsiyon',
     description: 'Sütlü kek dokusu ve üzerinde karamel sosuyla hazırlanan trileçe.',
     image: '/products/karamelli-trilece.jpg',
@@ -578,7 +602,7 @@ export const PRODUCTS: Product[] = [
     id: 'frambuazli-trilece',
     name: 'Frambuazlı Trileçe',
     category: 'sutlu-tatlilar',
-    price: 205,
+    price: 340,
     priceUnit: 'Porsiyon',
     description: 'Sütlü kek dokusu ve ferah frambuaz sosuyla hazırlanan trileçe.',
     image: '/products/frambuazli-trilece.jpg',
@@ -595,7 +619,7 @@ export const PRODUCTS: Product[] = [
     id: 'klasik-kazandibi',
     name: 'Klasik Kazandibi',
     category: 'sutlu-tatlilar',
-    price: 185,
+    price: 340,
     priceUnit: 'Porsiyon',
     description: 'Üzeri karamelize dokulu, geleneksel kıvamda klasik kazandibi.',
     image: '/products/klasik-kazandibi.jpg',
@@ -612,7 +636,7 @@ export const PRODUCTS: Product[] = [
     id: 'firin-guvec-sutlac',
     name: 'Fırın Güveç Sütlaç',
     category: 'sutlu-tatlilar',
-    price: 185,
+    price: 340,
     priceUnit: 'Porsiyon (Güveç)',
     description: 'Toprak güveçte üzeri kızartılarak fırınlanmış sütlaç.',
     image: '/products/firin-guvec-sutlac.jpg',
@@ -630,7 +654,7 @@ export const PRODUCTS: Product[] = [
     name: 'Soğuk Baklava',
     category: 'sutlu-tatlilar',
     weight: '500 GR',
-    price: 490,
+    price: 340,
     priceUnit: '500 GR Paket',
     description: 'Sütlü şerbeti, kakao ve Antep fıstığı dokunuşuyla hazırlanan soğuk baklava.',
     image: '/products/soguk-baklava.jpg',
@@ -649,7 +673,7 @@ export const PRODUCTS: Product[] = [
     name: 'Soğuk Kadayıf',
     category: 'sutlu-tatlilar',
     weight: '500 GR',
-    price: 460,
+    price: 340,
     priceUnit: '500 GR Paket',
     description: 'Sütlü şerbet ile hafifletilmiş soğuk kadayıf tatlısı.',
     image: undefined,
@@ -666,7 +690,7 @@ export const PRODUCTS: Product[] = [
     id: 'akiskan-cikolatali-izmir-bomba',
     name: 'Akışkan Çikolatalı İzmir Bomba',
     category: 'sutlu-tatlilar',
-    price: 170,
+    price: 340,
     priceUnit: 'Porsiyon (3 Adet)',
     description: 'İnce hamur içinde akışkan çikolata dolgulu İzmir bomba.',
     image: undefined,
@@ -682,7 +706,7 @@ export const PRODUCTS: Product[] = [
     id: 'renkli-makaron-cesitleri',
     name: 'Renkli Makaron Çeşitleri',
     category: 'sutlu-tatlilar',
-    price: 260,
+    price: 340,
     priceUnit: 'Kutu (6 Adet)',
     description: 'Farklı renk ve krema dolgularıyla hazırlanan makaron çeşitleri.',
     image: undefined,

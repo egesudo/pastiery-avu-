@@ -2,8 +2,8 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { Icon } from './ui/IconRegistry';
 import {
-  CreamScallopTrim,
-  CocoaCaramelDrizzle,
+  AtmosphereDiagonalSketches,
+  ChocolateDripTrim,
 } from './PatisserieFrameAccents';
 import { siteConfig } from '../config/site';
 import type { ProductCategory } from '../data/products';
@@ -18,7 +18,7 @@ interface CounterHotspot {
 }
 
 /**
- * İç mekân fotoğrafı (object-[50%_62%], 4:3 kesim) üzerinde net seçilen cam vitrin ve dolap koordinatları.
+ * İç mekân tezgâh fotoğrafı (object-[50%_62%], 4:3 kesim) üzerinde vitrin bölüm koordinatları.
  */
 const HOTSPOTS: CounterHotspot[] = [
   {
@@ -47,16 +47,20 @@ const HOTSPOTS: CounterHotspot[] = [
   },
 ];
 
-type LightboxItemKind = 'interior' | 'video' | 'exterior';
+type LightboxItemKind = 'exterior' | 'artisan' | 'interior';
+type CenterStage = 'video-idle' | 'video-playing' | 'photo-focused';
 
 export const Atmosphere: React.FC = () => {
   const sectionRef = useRef<HTMLElement>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const triptychRef = useRef<HTMLDivElement>(null);
+  const inlineVideoRef = useRef<HTMLVideoElement>(null);
+  const hasAutoPlayedOnceRef = useRef<boolean>(false);
+
   const lightboxRef = useRef<HTMLDivElement>(null);
   const lightboxCloseBtnRef = useRef<HTMLButtonElement>(null);
-  const interiorTriggerRef = useRef<HTMLButtonElement>(null);
-  const videoLightboxTriggerRef = useRef<HTMLButtonElement>(null);
   const exteriorTriggerRef = useRef<HTMLButtonElement>(null);
+  const artisanTriggerRef = useRef<HTMLButtonElement>(null);
+  const interiorTriggerRef = useRef<HTMLButtonElement>(null);
   const lastTriggerRef = useRef<HTMLElement | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
@@ -66,24 +70,22 @@ export const Atmosphere: React.FC = () => {
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
   );
-  const userPausedRef = useRef<boolean>(false);
   const [hasRevealed, setHasRevealed] = useState<boolean>(prefersReducedMotion);
-  const [isVideo60Visible, setIsVideo60Visible] = useState<boolean>(false);
-  const [isTabVisible, setIsTabVisible] = useState<boolean>(() =>
-    typeof document === 'undefined' ? true : !document.hidden
+  const [centerStage, setCenterStage] = useState<CenterStage>(
+    prefersReducedMotion ? 'photo-focused' : 'video-idle'
   );
-  const [isPlaying, setIsPlaying] = useState<boolean>(false);
-  const [isMuted, setIsMuted] = useState<boolean>(true);
   const [activeHotspotId, setActiveHotspotId] = useState<string | null>(null);
 
   const [videoSrc, setVideoSrc] = useState<string>(
     siteConfig.assets.interiorVideo
   );
   const [videoFailed, setVideoFailed] = useState<boolean>(false);
+
   const [storefrontSrc, setStorefrontSrc] = useState<string>(
     siteConfig.assets.storefront
   );
   const [storefrontFailed, setStorefrontFailed] = useState<boolean>(false);
+  const [artisanFailed, setArtisanFailed] = useState<boolean>(false);
   const [interiorImgSrc, setInteriorImgSrc] = useState<string>(
     siteConfig.assets.interiorImage
   );
@@ -99,10 +101,8 @@ export const Atmosphere: React.FC = () => {
       setPrefersReducedMotion(matches);
       if (matches) {
         setHasRevealed(true);
-        if (videoRef.current && !videoRef.current.paused) {
-          videoRef.current.pause();
-          setIsPlaying(false);
-        }
+        setCenterStage('photo-focused');
+        inlineVideoRef.current?.pause();
       }
     };
     sync(mq.matches);
@@ -111,7 +111,7 @@ export const Atmosphere: React.FC = () => {
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
-  // Tek seferlik soldan sağa clip-path giriş tetikleyicisi
+  // Bölüm görünürlüğünde giriş animasyonu
   useEffect(() => {
     if (hasRevealed || prefersReducedMotion) {
       setHasRevealed(true);
@@ -129,78 +129,60 @@ export const Atmosphere: React.FC = () => {
           observer.disconnect();
         }
       },
-      { threshold: 0.12 }
+      { threshold: 0.1 }
     );
     observer.observe(el);
     return () => observer.disconnect();
   }, [hasRevealed, prefersReducedMotion]);
 
-  // Sekme görünürlüğü (visibilitychange) takibi
+  // Bölüm görünüme girince merkez videoyu tam 1 kez otomatik oynat, biter bitmez 3'lü fotoğrafa geç
   useEffect(() => {
-    if (typeof document === 'undefined') return;
-    const handleVisibility = () => setIsTabVisible(!document.hidden);
-    document.addEventListener('visibilitychange', handleVisibility);
-    return () =>
-      document.removeEventListener('visibilitychange', handleVisibility);
-  }, []);
+    if (prefersReducedMotion || videoFailed) {
+      setCenterStage('photo-focused');
+      return;
+    }
 
-  // Video IntersectionObserver: yalnızca >=%60 görünür olduğunda tetiklenir, <%60 olunca durur
-  useEffect(() => {
-    const videoEl = videoRef.current;
-    if (!videoEl) return;
-    videoEl.defaultMuted = true;
-
-    if (typeof IntersectionObserver === 'undefined') {
-      setIsVideo60Visible(false);
+    const galleryEl = triptychRef.current;
+    if (!galleryEl || typeof IntersectionObserver === 'undefined') {
+      setCenterStage('photo-focused');
       return;
     }
 
     const observer = new IntersectionObserver(
       (entries) => {
-        const entry = entries[0];
-        if (!entry) return;
-        const meets60 = entry.isIntersecting && entry.intersectionRatio >= 0.6;
-        if (!meets60) {
-          userPausedRef.current = false;
+        const isVisible = entries.some((entry) => entry.isIntersecting);
+        if (!isVisible || hasAutoPlayedOnceRef.current) return;
+
+        hasAutoPlayedOnceRef.current = true;
+        observer.disconnect();
+
+        const videoEl = inlineVideoRef.current;
+        if (!videoEl) {
+          setCenterStage('photo-focused');
+          return;
         }
-        setIsVideo60Visible(meets60);
+
+        videoEl.muted = true;
+        videoEl.defaultMuted = true;
+        const playPromise = videoEl.play();
+        if (playPromise && typeof playPromise.then === 'function') {
+          playPromise
+            .then(() => {
+              setCenterStage('video-playing');
+            })
+            .catch(() => {
+              setCenterStage('photo-focused');
+            });
+        } else {
+          setCenterStage('video-playing');
+        }
       },
-      { threshold: [0, 0.6] }
+      { threshold: 0.35 }
     );
 
-    observer.observe(videoEl);
+    observer.observe(galleryEl);
     return () => observer.disconnect();
-  }, [videoSrc, videoFailed]);
-
-  // Birleşik otomatik oynatma / duraklatma denetleyicisi
-  useEffect(() => {
-    const videoEl = videoRef.current;
-    if (!videoEl || videoFailed) return;
-
-    videoEl.defaultMuted = true;
-    const shouldAutoPlay =
-      isVideo60Visible &&
-      isTabVisible &&
-      lightboxIndex === null &&
-      !prefersReducedMotion &&
-      !userPausedRef.current;
-
-    if (shouldAutoPlay) {
-      videoEl
-        .play()
-        .then(() => setIsPlaying(true))
-        .catch(() => setIsPlaying(false));
-    } else if (!videoEl.paused) {
-      videoEl.pause();
-      setIsPlaying(false);
-    }
-  }, [
-    isVideo60Visible,
-    isTabVisible,
-    lightboxIndex,
-    prefersReducedMotion,
-    videoFailed,
-  ]);
+  }, [prefersReducedMotion, videoFailed]);
 
   const handleVideoError = useCallback(() => {
     if (
@@ -210,9 +192,13 @@ export const Atmosphere: React.FC = () => {
       setVideoSrc(siteConfig.assets.interiorVideoFallback);
     } else {
       setVideoFailed(true);
-      setIsPlaying(false);
+      setCenterStage('photo-focused');
     }
   }, [videoSrc]);
+
+  const handleVideoEnded = useCallback(() => {
+    setCenterStage('photo-focused');
+  }, []);
 
   const handleStorefrontError = useCallback(() => {
     if (
@@ -236,31 +222,6 @@ export const Atmosphere: React.FC = () => {
     }
   }, [interiorImgSrc]);
 
-  const togglePlay = useCallback(() => {
-    const videoEl = videoRef.current;
-    if (!videoEl || videoFailed) return;
-    if (videoEl.paused) {
-      userPausedRef.current = false;
-      videoEl
-        .play()
-        .then(() => setIsPlaying(true))
-        .catch(() => setIsPlaying(false));
-    } else {
-      userPausedRef.current = true;
-      videoEl.pause();
-      setIsPlaying(false);
-    }
-  }, [videoFailed]);
-
-  const toggleMute = useCallback(() => {
-    const videoEl = videoRef.current;
-    const nextMuted = !isMuted;
-    if (videoEl) {
-      videoEl.muted = nextMuted;
-    }
-    setIsMuted(nextMuted);
-  }, [isMuted]);
-
   // Tezgâh noktası tıklaması: Katalog bölümüne yumuşak kaydır ve ilgili sekmeyi aç
   const handleHotspotNavigate = useCallback(
     (category: ProductCategory) => {
@@ -278,11 +239,11 @@ export const Atmosphere: React.FC = () => {
     [prefersReducedMotion]
   );
 
-  // Işık Kutusu (Lightbox) aç / kapat / gezinme
+  // 3 Fotoğraflı Sade Işık Kutusu (Lightbox)
   const openLightbox = useCallback(
     (kind: LightboxItemKind, triggerEl: HTMLElement | null) => {
       lastTriggerRef.current = triggerEl;
-      const idx = kind === 'interior' ? 0 : kind === 'video' ? 1 : 2;
+      const idx = kind === 'exterior' ? 0 : kind === 'artisan' ? 1 : 2;
       setLightboxIndex(idx);
     },
     []
@@ -300,7 +261,7 @@ export const Atmosphere: React.FC = () => {
     setLightboxIndex((prev) => (prev === null ? 0 : (prev + dir + 3) % 3));
   }, []);
 
-  // Lightbox açıkken sayfa kaydırma kilidi, Escape, Ok tuşları ve Odak Tuzağı (Focus Trap)
+  // Lightbox açıkken sayfa kaydırma kilidi, Escape, Ok tuşları ve Odak Tuzağı
   useEffect(() => {
     if (lightboxIndex === null) return;
 
@@ -363,28 +324,26 @@ export const Atmosphere: React.FC = () => {
     };
   }, [lightboxIndex, closeLightbox, stepLightbox]);
 
+  const isPhotoFocused = centerStage === 'photo-focused';
+
   const lightboxSlides = [
     {
-      kind: 'interior' as const,
-      caption: 'İç mekân · Tezgâhımız',
-      alt: 'Gaziantepli Çavuşoğulları Pastaneleri iç mekân pasta ve tatlı tezgâhı',
-      src: interiorImgSrc,
-      failed: interiorImgFailed,
-    },
-    {
-      kind: 'video' as const,
-      caption: 'İçeriden bir bakış',
-      alt: 'Gaziantepli Çavuşoğulları Pastaneleri mağaza içi vitrin videosu',
-      src: videoSrc,
-      poster: interiorImgSrc,
-      failed: videoFailed,
-    },
-    {
       kind: 'exterior' as const,
-      caption: 'Dış mekân · Karadut Sokağı No:14',
-      alt: 'Gaziantepli Çavuşoğulları Pastaneleri dış cephe, Karadut Sokağı',
+      alt: 'Gaziantepli Çavuşoğulları Pastaneleri dış cephe görünümü, Halkalı Merkez',
       src: storefrontSrc,
       failed: storefrontFailed,
+    },
+    {
+      kind: 'artisan' as const,
+      alt: 'Gaziantepli Mehmet Mustafa Çavuşoğulları ustası ve özenle hazırlanan baklava kutuları',
+      src: siteConfig.assets.artisanShowcase,
+      failed: artisanFailed,
+    },
+    {
+      kind: 'interior' as const,
+      alt: 'Gaziantepli Çavuşoğulları Pastaneleri pasta ve sütlü tatlı tezgâhı',
+      src: interiorImgSrc,
+      failed: interiorImgFailed,
     },
   ];
 
@@ -395,39 +354,58 @@ export const Atmosphere: React.FC = () => {
     <section
       ref={sectionRef}
       id="atmosfer"
-      className="scroll-mt-24 bg-[#F4EDE2] pt-10 sm:pt-14 pb-14 sm:pb-20"
+      className="font-editorial-sans atmosfer-pistachio-canvas relative overflow-hidden scroll-mt-24 pt-12 sm:pt-16 pb-20 sm:pb-24"
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <AtmosphereDiagonalSketches isRevealed={hasRevealed} />
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         {/* Bölüm Üst Başlığı */}
-        <div id="hakkimizda" className="scroll-mt-24 max-w-2xl mb-7 sm:mb-9">
-          <div className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold tracking-wide text-[#4F6A1A] mb-2">
-            <Icon name="store" size={16} className="text-[#4F6A1A]" />
+        <div
+          id="hakkimizda"
+          className="scroll-mt-24 max-w-2xl mb-8 sm:mb-12"
+        >
+          <div className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold tracking-wide text-[#493126] mb-2">
+            <Icon name="store" size={16} className="text-[#556B2F] shrink-0" />
             <span>Halkalı Merkez&apos;deki Sıcak Köşeniz</span>
+            <span
+              aria-hidden="true"
+              className="w-5 h-[1.5px] rounded-full bg-[#B87553]"
+            />
           </div>
-          <h2 className="font-serif-display font-bold text-2xl sm:text-4xl text-[#3E2723] tracking-tight text-balance">
+          <h2 className="font-editorial-serif font-bold text-3xl sm:text-[42px] leading-[1.12] text-[#493126] tracking-tight text-balance">
             Sıcak Yuva, Taze Tezgâh
           </h2>
-          <p className="mt-2.5 text-sm sm:text-base text-[#5D4037] leading-relaxed">
-            Kapımızdan adım attığınızda içinizi ısıtan fırın kokusu ve günlük
-            taze tezgâhımızla kendinizi evinizde hissedin. Halkalı Merkez, Karadut
-            Sokağı No:14&apos;teki dükkânımızda kapımız size her zaman açık.
+          <p className="mt-3 text-sm sm:text-base text-[#5A4B3E] leading-relaxed">
+            Kapımızdan adım attığınızda içinizi ısıtan fırın kokusu, özenli
+            ikram kutularımız ve günlük taze tezgâhımızla kendinizi evinizde
+            hissedin.
           </p>
         </div>
 
-        {/* Pastane Vitrini Yerleşimi:
-            - Masaüstü (>=1024px): Geniş merkez video arka planı, sol ve sağ kenarlarına hafifçe taşan dış/iç mekân çerçeveleri
-            - Tablet (768–1023px): Üstte tam genişlik video, altta yan yana dış ve iç mekân fotoğrafları
-            - Mobil (<768px): Tek sütun (video -> iç mekân -> dış mekân) */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[minmax(0,1.05fr)_52px_minmax(0,2.35fr)_52px_minmax(0,1.25fr)] gap-5 md:gap-4 lg:gap-0 items-start">
-          {/* 1) Sol Çerçeve: Dış Mekân Fotoğrafı (CSS kaydırmaya bağlı yavaş yakınlaşma 1.00 -> 1.06) */}
-          <figure className="order-3 md:order-2 md:col-span-1 lg:order-none lg:col-start-1 lg:col-end-3 lg:row-start-1 lg:self-end lg:z-20 flex flex-col">
-            <div
-              className={`atmosfer-reveal ${
-                hasRevealed ? 'is-revealed' : ''
-              } atmosfer-bento-card atmosfer-side-card relative aspect-[4/3] w-full rounded-[20px] overflow-hidden border border-[#FFF8EC]/90 ring-1 ring-[#3E2723]/12 bg-[#F3ECE1]`}
-            >
-              <CreamScallopTrim variant="side" />
-              <CocoaCaramelDrizzle corner="top-left" size="side" />
+        {/* Simetrik Basamaklı 3'lü Vitrin Kompozisyonu (Gereksiz Metinsiz · Çikolata Damlalı Çerçeve):
+            - Sol (4:3, dikey ortalı): Dış cephe
+            - Orta (3:4 odak): Tek seferlik otomatik video -> çapraz geçişle yeni dikey fotoğraf
+            - Sağ (4:3, dikey ortalı): Tezgâh (+ tıklanabilir kategori noktaları) */}
+        <div
+          ref={triptychRef}
+          className={`atmosfer-triptych grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.16fr)_minmax(0,1fr)] gap-5 sm:gap-6 lg:gap-8 items-center ${
+            isPhotoFocused ? 'is-gallery-focused' : 'is-gallery-resting'
+          }`}
+        >
+          {/* 1) Sol Paralel Kart (4:3): Dış Cephe */}
+          <div
+            className={`order-2 md:order-2 lg:order-none bg-[#FFF9EF] border border-[#D9C5A5] rounded-[20px] p-2.5 sm:p-3 shadow-[0_12px_28px_-14px_rgba(59,35,20,0.16)] atmosfer-reveal ${
+              hasRevealed ? 'is-revealed' : ''
+            } atmosfer-editorial-card ${
+              isPhotoFocused ? 'opacity-100' : 'opacity-80'
+            } transition-opacity duration-500`}
+          >
+            <div className="relative aspect-[4/3] w-full rounded-[14px] overflow-hidden border border-[#D9C5A5]/70 bg-[#EFE4D2]">
+              <ChocolateDripTrim
+                variant="side"
+                isRevealed={hasRevealed}
+                delayMs={140}
+              />
 
               <button
                 ref={exteriorTriggerRef}
@@ -435,153 +413,116 @@ export const Atmosphere: React.FC = () => {
                 onClick={() =>
                   openLightbox('exterior', exteriorTriggerRef.current)
                 }
-                aria-label="Dış mekân fotoğrafını büyük görünümde aç"
-                className="block w-full h-full cursor-zoom-in focus-visible:outline-2 focus-visible:outline-[#B8742E] focus-visible:outline-offset-[-3px]"
+                aria-label="Halkalı Merkez mağaza dış cephe fotoğrafını büyüt"
+                className="block w-full h-full cursor-zoom-in focus-visible:outline-2 focus-visible:outline-[#627638] focus-visible:outline-offset-[-3px]"
               >
                 {!storefrontFailed ? (
                   <img
                     src={storefrontSrc}
-                    alt="Gaziantepli Çavuşoğulları Pastaneleri dış cephe, Karadut Sokağı"
+                    alt="Gaziantepli Çavuşoğulları Pastaneleri dış cephe, Halkalı Merkez"
                     width={640}
                     height={480}
                     loading="lazy"
                     decoding="async"
                     referrerPolicy="no-referrer"
                     onError={handleStorefrontError}
-                    className="w-full h-full object-cover object-center atmosfer-exterior-scroll-zoom"
+                    className="w-full h-full object-cover object-center atmosfer-editorial-media"
                   />
                 ) : (
-                  <span className="flex w-full h-full items-center justify-center p-4 text-center text-xs text-[#5D4037]">
-                    Halkalı Merkez, Karadut Sokağı No:14
+                  <span className="flex w-full h-full items-center justify-center p-4 text-center text-xs text-[#78685B]">
+                    Gaziantepli Çavuşoğulları Pastaneleri
                   </span>
                 )}
               </button>
             </div>
-            <figcaption className="mt-2 text-xs sm:text-sm font-medium text-[#5D4037]">
-              Dış mekân · Karadut Sokağı No:14
-            </figcaption>
-          </figure>
+          </div>
 
-          {/* 2) Merkez Arka Plan Vitrini: İç Mekân Videosu (16:9, >=%60 görünürlükte sessiz otomatik oynatma) */}
-          <figure className="order-1 md:order-1 md:col-span-2 lg:order-none lg:col-start-2 lg:col-end-5 lg:row-start-1 lg:self-start lg:pb-11 lg:z-10 flex flex-col">
-            <div
-              className={`atmosfer-reveal ${
-                hasRevealed ? 'is-revealed' : ''
-              } atmosfer-bento-card relative aspect-video w-full rounded-[20px] overflow-hidden border border-[#3E2723]/14 bg-[#24130B] shadow-warm-lg`}
-            >
-              <CreamScallopTrim variant="center" />
-              <CocoaCaramelDrizzle corner="top-left" size="center" />
-              <CocoaCaramelDrizzle corner="top-right" size="center" />
-
-              {!videoFailed ? (
-                <video
-                  ref={videoRef}
-                  src={videoSrc}
-                  poster={interiorImgSrc}
-                  muted={isMuted}
-                  loop
-                  playsInline
-                  preload="metadata"
-                  onClick={() =>
-                    openLightbox('video', videoLightboxTriggerRef.current)
-                  }
-                  onError={handleVideoError}
-                  onPlay={() => setIsPlaying(true)}
-                  onPause={() => setIsPlaying(false)}
-                  aria-label="Gaziantepli Çavuşoğulları Pastaneleri mağaza içi vitrin videosu"
-                  className="w-full h-full object-cover cursor-zoom-in"
-                />
-              ) : (
-                <img
-                  src={interiorImgSrc}
-                  alt="Gaziantepli Çavuşoğulları Pastaneleri iç mekân tezgâh görünümü"
-                  width={960}
-                  height={540}
-                  loading="lazy"
-                  decoding="async"
-                  referrerPolicy="no-referrer"
-                  onClick={() =>
-                    openLightbox('video', videoLightboxTriggerRef.current)
-                  }
-                  className="w-full h-full object-cover object-[50%_62%] cursor-zoom-in"
-                />
-              )}
-
-              {/* Alt merkez kontroller için ölçülü kontrast perdesi */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#24130B]/65 via-[#24130B]/20 to-transparent"
+          {/* 2) Orta Odak Kartı (3:4): Otomatik 1x Video -> Çapraz Geçişle Dikey Mağaza Fotoğrafı */}
+          <div
+            className={`order-1 md:order-1 md:col-span-2 md:max-w-md md:mx-auto md:w-full lg:order-none lg:col-span-1 lg:max-w-none bg-[#FFF9EF] border rounded-[20px] p-2.5 sm:p-3 transition-[border-color,box-shadow,transform] duration-500 ${
+              isPhotoFocused
+                ? 'border-[#C7AD84] shadow-[0_20px_42px_-16px_rgba(59,35,20,0.22)]'
+                : 'border-[#D9C5A5] shadow-[0_14px_32px_-16px_rgba(59,35,20,0.18)]'
+            } atmosfer-reveal ${
+              hasRevealed ? 'is-revealed' : ''
+            } atmosfer-editorial-card`}
+          >
+            <div className="relative aspect-[3/4] w-full rounded-[14px] overflow-hidden border border-[#D9C5A5]/75 bg-[#3B2314]">
+              <ChocolateDripTrim
+                variant="center"
+                isRevealed={hasRevealed}
+                delayMs={0}
               />
 
-              {/* Reduced-motion veya duraklatılmış durumda küçük oynat düğmesi */}
-              {!videoFailed && (!isPlaying || prefersReducedMotion) && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    togglePlay();
-                  }}
-                  aria-label={isPlaying ? 'Videoyu duraklat' : 'Videoyu oynat'}
-                  className="absolute inset-0 m-auto z-20 w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[#FFFDF9]/95 text-[#3E2723] shadow-sm flex items-center justify-center hover:bg-white transition-transform duration-150 focus-visible:outline-2 focus-visible:outline-[#B8742E] focus-visible:outline-offset-2 cursor-pointer"
-                >
-                  <Icon
-                    name={isPlaying ? 'pause' : 'play'}
-                    size={16}
-                    className={isPlaying ? '' : 'ml-0.5'}
-                  />
-                </button>
+              {/* Katman A: Tek seferlik otomatik oynayan iç mekân videosu */}
+              {!videoFailed && !prefersReducedMotion && (
+                <video
+                  ref={inlineVideoRef}
+                  src={videoSrc}
+                  muted
+                  playsInline
+                  preload="metadata"
+                  onEnded={handleVideoEnded}
+                  onError={handleVideoError}
+                  aria-hidden={isPhotoFocused}
+                  className={`absolute inset-0 w-full h-full object-cover object-center transition-all duration-500 ease-out ${
+                    isPhotoFocused
+                      ? 'opacity-0 scale-[1.015] pointer-events-none'
+                      : 'opacity-100 scale-100'
+                  }`}
+                />
               )}
 
-              {/* Alt Orta Kontroller (yan çerçevelerle çakışmayan engelsiz alan): Sesi Aç/Kapat + Işık Kutusu */}
-              <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
-                {!videoFailed && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleMute();
-                    }}
-                    aria-pressed={!isMuted}
-                    aria-label={
-                      isMuted ? 'Video sesini aç' : 'Video sesini kapat'
-                    }
-                    className="inline-flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[#24130B]/85 text-[#FFF8EC] border border-[#FFF8EC]/20 hover:bg-[#24130B] transition-colors focus-visible:outline-2 focus-visible:outline-[#B8742E] focus-visible:outline-offset-2 cursor-pointer"
-                  >
-                    <Icon
-                      name={isMuted ? 'volume-off' : 'volume-on'}
-                      size={16}
-                    />
-                  </button>
+              {/* Katman B: Yeni eklenen dikey mağaza & usta fotoğrafı (video bittiğinde çapraz geçişle odaklanır) */}
+              <button
+                ref={artisanTriggerRef}
+                type="button"
+                onClick={() =>
+                  openLightbox('artisan', artisanTriggerRef.current)
+                }
+                aria-label="Gaziantepli Mehmet Mustafa Çavuşoğulları mağaza fotoğrafını büyüt"
+                tabIndex={isPhotoFocused ? 0 : -1}
+                className={`block w-full h-full cursor-zoom-in transition-all duration-500 ease-out focus-visible:outline-2 focus-visible:outline-[#627638] focus-visible:outline-offset-[-3px] ${
+                  isPhotoFocused
+                    ? 'opacity-100 scale-100 pointer-events-auto'
+                    : 'opacity-0 scale-[1.02] pointer-events-none'
+                }`}
+              >
+                {!artisanFailed ? (
+                  <img
+                    src={siteConfig.assets.artisanShowcase}
+                    alt="Gaziantepli Mehmet Mustafa Çavuşoğulları ustası ve özenle hazırlanan baklava kutuları"
+                    width={900}
+                    height={1200}
+                    loading="eager"
+                    decoding="async"
+                    referrerPolicy="no-referrer"
+                    onError={() => setArtisanFailed(true)}
+                    className="w-full h-full object-cover object-[50%_14%] atmosfer-editorial-media"
+                  />
+                ) : (
+                  <span className="flex w-full h-full items-center justify-center p-6 text-center text-sm text-[#FFF9EF]">
+                    Gaziantepli Çavuşoğulları Pastaneleri
+                  </span>
                 )}
-
-                <button
-                  ref={videoLightboxTriggerRef}
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    openLightbox('video', videoLightboxTriggerRef.current);
-                  }}
-                  aria-label="Videoyu büyük pencerede aç"
-                  className="inline-flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[#24130B]/85 text-[#FFF8EC] border border-[#FFF8EC]/20 hover:bg-[#24130B] transition-colors focus-visible:outline-2 focus-visible:outline-[#B8742E] focus-visible:outline-offset-2 cursor-pointer"
-                >
-                  <Icon name="maximize" size={16} />
-                </button>
-              </div>
+              </button>
             </div>
-            <figcaption className="mt-2 text-xs sm:text-sm font-medium text-[#5D4037] lg:text-center">
-              İçeriden bir bakış
-            </figcaption>
-          </figure>
+          </div>
 
-          {/* 3) Sağ Çerçeve: İç Mekân Fotoğrafı (4:3, kalibre edilmiş tezgâh noktalarıyla) */}
-          <figure className="order-2 md:order-3 md:col-span-1 lg:order-none lg:col-start-4 lg:col-end-6 lg:row-start-1 lg:self-end lg:z-20 flex flex-col">
-            <div
-              className={`atmosfer-reveal ${
-                hasRevealed ? 'is-revealed' : ''
-              } atmosfer-bento-card atmosfer-side-card relative aspect-[4/3] w-full rounded-[20px] overflow-hidden border border-[#FFF8EC]/90 ring-1 ring-[#3E2723]/12 bg-[#F3ECE1]`}
-            >
-              <CreamScallopTrim variant="side" />
-              <CocoaCaramelDrizzle corner="top-right" size="side" />
+          {/* 3) Sağ Paralel Kart (4:3): Tezgâh (+ Tıklanabilir Kategori Noktaları) */}
+          <div
+            className={`order-3 md:order-3 lg:order-none bg-[#FFF9EF] border border-[#D9C5A5] rounded-[20px] p-2.5 sm:p-3 shadow-[0_12px_28px_-14px_rgba(59,35,20,0.16)] atmosfer-reveal ${
+              hasRevealed ? 'is-revealed' : ''
+            } atmosfer-editorial-card ${
+              isPhotoFocused ? 'opacity-100' : 'opacity-80'
+            } transition-opacity duration-500`}
+          >
+            <div className="relative aspect-[4/3] w-full rounded-[14px] overflow-hidden border border-[#D9C5A5]/70 bg-[#EFE4D2]">
+              <ChocolateDripTrim
+                variant="side"
+                isRevealed={hasRevealed}
+                delayMs={220}
+              />
 
               <button
                 ref={interiorTriggerRef}
@@ -589,29 +530,29 @@ export const Atmosphere: React.FC = () => {
                 onClick={() =>
                   openLightbox('interior', interiorTriggerRef.current)
                 }
-                aria-label="İç mekân tezgâh fotoğrafını büyük görünümde aç"
-                className="block w-full h-full cursor-zoom-in focus-visible:outline-2 focus-visible:outline-[#B8742E] focus-visible:outline-offset-[-3px]"
+                aria-label="Pastane içi tatlı ve pasta tezgâhı fotoğrafını büyüt"
+                className="block w-full h-full cursor-zoom-in focus-visible:outline-2 focus-visible:outline-[#627638] focus-visible:outline-offset-[-3px]"
               >
                 {!interiorImgFailed ? (
                   <img
                     src={interiorImgSrc}
-                    alt="Gaziantepli Çavuşoğulları Pastaneleri iç mekân pasta ve sütlü tatlı tezgâhı"
+                    alt="Gaziantepli Çavuşoğulları Pastaneleri pasta ve sütlü tatlı tezgâhı"
                     width={900}
                     height={675}
                     loading="lazy"
                     decoding="async"
                     referrerPolicy="no-referrer"
                     onError={handleInteriorImgError}
-                    className="w-full h-full object-cover object-[50%_62%]"
+                    className="w-full h-full object-cover object-[50%_62%] atmosfer-editorial-media"
                   />
                 ) : (
-                  <span className="flex w-full h-full items-center justify-center p-6 text-center text-sm text-[#5D4037]">
-                    İç mekân tezgâhımız · Halkalı Merkez
+                  <span className="flex w-full h-full items-center justify-center p-6 text-center text-sm text-[#78685B]">
+                    Gaziantepli Çavuşoğulları Pastaneleri
                   </span>
                 )}
               </button>
 
-              {/* Tezgâh Noktaları (44x44px tıklanabilir alan, en fazla 2 nabız tekrarı, Türkçe aria-label) */}
+              {/* Etkileşimli Tezgâh Kategori Noktaları */}
               {!interiorImgFailed &&
                 HOTSPOTS.map((spot) => {
                   const isActiveTip = activeHotspotId === spot.id;
@@ -619,7 +560,7 @@ export const Atmosphere: React.FC = () => {
                     <div
                       key={spot.id}
                       style={{ left: `${spot.x}%`, top: `${spot.y}%` }}
-                      className="absolute z-30 -translate-x-1/2 -translate-y-1/2"
+                      className="absolute z-20 -translate-x-1/2 -translate-y-1/2"
                     >
                       <button
                         type="button"
@@ -637,21 +578,21 @@ export const Atmosphere: React.FC = () => {
                           )
                         }
                         aria-label={spot.ariaLabel}
-                        className="group/spot relative flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-full cursor-pointer focus-visible:outline-2 focus-visible:outline-[#B8742E] focus-visible:outline-offset-2"
+                        className="group/spot relative flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-full cursor-pointer focus-visible:outline-2 focus-visible:outline-[#627638] focus-visible:outline-offset-2"
                       >
                         {hasRevealed && !prefersReducedMotion && (
                           <span
                             aria-hidden="true"
-                            className="atmosfer-hotspot-ring pointer-events-none absolute w-5 h-5 rounded-full bg-[#FFF8EC]/85"
+                            className="atmosfer-hotspot-ring pointer-events-none absolute w-5 h-5 rounded-full bg-[#FFF9EF]/85"
                           />
                         )}
                         <span
                           aria-hidden="true"
-                          className="relative w-3.5 h-3.5 rounded-full bg-[#FFFDF9] border-2 border-[#3E2723] shadow-[0_2px_8px_rgba(36,19,11,0.45)] transition-transform duration-200 group-hover/spot:scale-125 group-focus-visible/spot:scale-125 motion-reduce:transition-none"
+                          className="relative w-3.5 h-3.5 rounded-full bg-[#FFF9EF] border-2 border-[#627638] shadow-[0_2px_8px_rgba(73,49,38,0.45)] transition-transform duration-300 group-hover/spot:scale-125 group-hover/spot:border-[#B87553] group-focus-visible/spot:scale-125 motion-reduce:transition-none"
                         />
                         <span
                           aria-hidden="true"
-                          className={`pointer-events-none absolute bottom-full mb-1.5 px-2.5 py-1 rounded-lg bg-[#24130B]/92 text-[#FFF8EC] text-xs font-semibold whitespace-nowrap shadow-sm transition-[opacity,transform] duration-200 motion-reduce:transition-none ${
+                          className={`pointer-events-none absolute bottom-full mb-1.5 px-2.5 py-1 rounded-lg bg-[#493126]/95 text-[#FFF9EF] text-xs font-bold whitespace-nowrap shadow-sm transition-[opacity,transform] duration-300 motion-reduce:transition-none ${
                             isActiveTip
                               ? 'opacity-100 translate-y-0'
                               : 'opacity-0 translate-y-1 group-hover/spot:opacity-100 group-hover/spot:translate-y-0 group-focus-visible/spot:opacity-100 group-focus-visible/spot:translate-y-0'
@@ -664,23 +605,20 @@ export const Atmosphere: React.FC = () => {
                   );
                 })}
             </div>
-            <figcaption className="mt-2 text-xs sm:text-sm font-medium text-[#5D4037] lg:text-right">
-              İç mekân · Tezgâhımız
-            </figcaption>
-          </figure>
+          </div>
         </div>
 
-        {/* Bölüm Altı Yönlendirme Butonları (mevcut metinler ve hedefler korunur) */}
-        <div className="mt-7 sm:mt-8 flex flex-wrap items-center gap-3">
+        {/* Bölüm Altı Yönlendirme Butonları */}
+        <div className="mt-9 sm:mt-11 flex flex-wrap items-center justify-center lg:justify-start gap-3.5">
           <a
             href="#lezzetlerimiz"
-            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-full bg-[#4F6A1A] text-white text-xs sm:text-sm font-semibold shadow-xs hover:bg-[#415815] active:scale-[0.97] transition-[background-color,transform] duration-200 focus-visible:outline-2 focus-visible:outline-[#B8742E] focus-visible:outline-offset-2 whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-6 py-2.5 rounded-[12px] bg-[#627638] text-[#FFF9EF] text-xs sm:text-sm font-bold shadow-[0_6px_16px_-6px_rgba(73,49,38,0.28)] hover:bg-[#52642D] active:scale-[0.97] transition-[background-color,transform] duration-300 focus-visible:outline-2 focus-visible:outline-[#627638] focus-visible:outline-offset-2 whitespace-nowrap shrink-0"
           >
             <Icon
               name="yas-pasta"
               size={16}
               variant="duotone"
-              style={{ ['--icon-accent' as string]: 'var(--icon-vanilya)' }}
+              style={{ ['--icon-accent' as string]: '#FFF9EF' }}
             />
             <span>Lezzetlere Göz Atın</span>
             <Icon name="arrow-down-right" size={16} />
@@ -688,18 +626,18 @@ export const Atmosphere: React.FC = () => {
 
           <a
             href="#iletisim"
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-5 py-2.5 rounded-full bg-[#FFFDF9] border border-[#3E2723]/14 text-[#3B2314] text-xs sm:text-sm font-semibold hover:bg-[#F3ECE1] active:scale-[0.97] transition-[background-color,transform] duration-200 focus-visible:outline-2 focus-visible:outline-[#B8742E] focus-visible:outline-offset-2 whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-6 py-2.5 rounded-[12px] bg-[#FFF9EF] border border-[#D9C5A5] text-[#493126] text-xs sm:text-sm font-bold hover:bg-[#DCE2D0]/65 hover:border-[#627638]/40 active:scale-[0.97] transition-[background-color,border-color,transform] duration-300 focus-visible:outline-2 focus-visible:outline-[#627638] focus-visible:outline-offset-2 whitespace-nowrap shrink-0"
           >
-            <Icon name="pin-kiraz" size={16} variant="duotone" />
+            <Icon name="map-pin" size={16} className="text-[#627638]" />
             <span>Bize Ulaşın</span>
           </a>
         </div>
       </div>
 
-      {/* Sıfır Dış Bağımlılıklı Erişilebilir Işık Kutusu (Lightbox) */}
+      {/* Erişilebilir 3 Fotoğraflı Sade Işık Kutusu (Modal / Lightbox) */}
       {activeSlide && (
         <div
-          className="fixed inset-0 z-[1300] bg-[#24130B]/88 flex items-center justify-center p-4 sm:p-8"
+          className="font-editorial-sans fixed inset-0 z-[1300] bg-[#493126]/88 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-8"
           role="presentation"
           onClick={closeLightbox}
         >
@@ -707,7 +645,7 @@ export const Atmosphere: React.FC = () => {
             ref={lightboxRef}
             role="dialog"
             aria-modal="true"
-            aria-label="Mekân galerisi büyük görünüm"
+            aria-label="Mağaza görseli büyük görünüm"
             onClick={(e) => e.stopPropagation()}
             onTouchStart={(e) => {
               const t = e.touches[0];
@@ -724,74 +662,58 @@ export const Atmosphere: React.FC = () => {
                 stepLightbox(dx < 0 ? 1 : -1);
               }
             }}
-            className="relative w-full max-w-4xl flex flex-col items-center gap-3"
+            className="relative w-full max-w-4xl flex flex-col items-center gap-3.5"
           >
-            {/* Üst Bar: Sayaç + Kapat */}
-            <div className="w-full flex items-center justify-between gap-3">
-              <p className="text-sm font-semibold text-[#FFF8EC]">
-                {activeSlide.caption}
-              </p>
-
+            {/* Üst Sağ Kapat Düğmesi */}
+            <div className="w-full flex items-center justify-end">
               <button
                 ref={lightboxCloseBtnRef}
                 type="button"
                 onClick={closeLightbox}
                 aria-label="Büyük görünümü kapat"
-                className="inline-flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[#FFFDF9] text-[#3E2723] hover:bg-[#F3ECE1] transition-colors focus-visible:outline-2 focus-visible:outline-[#B8742E] focus-visible:outline-offset-2 cursor-pointer"
+                className="inline-flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[#FFF9EF] border border-[#D9C5A5] text-[#493126] hover:bg-[#DCE2D0] transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-[#627638] focus-visible:outline-offset-2 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Orta Medya Çerçevesi */}
-            <div className="relative w-full max-h-[75vh] aspect-[4/3] sm:aspect-video rounded-[20px] overflow-hidden bg-[#24130B] border border-[#FFF8EC]/18">
-              {activeSlide.kind === 'video' && !activeSlide.failed ? (
-                <video
-                  src={activeSlide.src}
-                  poster={activeSlide.poster}
-                  controls
-                  autoPlay={!prefersReducedMotion}
-                  muted={isMuted}
-                  loop
-                  playsInline
-                  aria-label={activeSlide.alt}
-                  className="w-full h-full object-contain bg-[#24130B]"
-                />
-              ) : !activeSlide.failed ? (
+            <div className="relative w-full max-h-[75vh] aspect-[4/3] sm:aspect-video rounded-[16px] overflow-hidden bg-[#2C1C14] border border-[#D9C5A5]/40">
+              {!activeSlide.failed ? (
                 <img
-                  src={activeSlide.kind === 'video' ? interiorImgSrc : activeSlide.src}
+                  src={activeSlide.src}
                   alt={activeSlide.alt}
                   decoding="async"
                   referrerPolicy="no-referrer"
-                  className="w-full h-full object-contain bg-[#24130B]"
+                  className="w-full h-full object-contain bg-[#2C1C14]"
                 />
               ) : (
-                <div className="w-full h-full flex items-center justify-center p-6 text-center text-sm text-[#FFF8EC]">
-                  {activeSlide.caption}
+                <div className="w-full h-full flex items-center justify-center p-6 text-center text-sm text-[#FFF9EF]">
+                  Gaziantepli Çavuşoğulları Pastaneleri
                 </div>
               )}
             </div>
 
-            {/* Alt Önceki / Sonraki Düğmeleri */}
+            {/* Alt Önceki / Sonraki Gezinme */}
             <div className="flex items-center justify-center gap-3">
               <button
                 type="button"
                 onClick={() => stepLightbox(-1)}
-                aria-label="Önceki medya"
-                className="inline-flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[#FFFDF9] text-[#3E2723] hover:bg-[#F3ECE1] transition-colors focus-visible:outline-2 focus-visible:outline-[#B8742E] focus-visible:outline-offset-2 cursor-pointer"
+                aria-label="Önceki görsel"
+                className="inline-flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[#FFF9EF] border border-[#D9C5A5] text-[#493126] hover:bg-[#DCE2D0] transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-[#627638] focus-visible:outline-offset-2 cursor-pointer"
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>
 
-              <span className="text-xs font-medium text-[#FFF8EC] tabular-nums px-2">
+              <span className="text-xs font-bold text-[#FFF9EF] tabular-nums px-2">
                 {(lightboxIndex ?? 0) + 1} / {lightboxSlides.length}
               </span>
 
               <button
                 type="button"
                 onClick={() => stepLightbox(1)}
-                aria-label="Sonraki medya"
-                className="inline-flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[#FFFDF9] text-[#3E2723] hover:bg-[#F3ECE1] transition-colors focus-visible:outline-2 focus-visible:outline-[#B8742E] focus-visible:outline-offset-2 cursor-pointer"
+                aria-label="Sonraki görsel"
+                className="inline-flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[#FFF9EF] border border-[#D9C5A5] text-[#493126] hover:bg-[#DCE2D0] transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-[#627638] focus-visible:outline-offset-2 cursor-pointer"
               >
                 <ChevronRight className="w-5 h-5" />
               </button>

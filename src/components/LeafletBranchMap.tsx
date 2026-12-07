@@ -4,34 +4,34 @@ import { useReducedMotion } from 'motion/react';
 import type { Map as LeafletMap } from 'leaflet';
 import type { Coordinates } from '../config/contactConfig';
 import { ShopPin } from './ShopPin';
-import { MapInfoCard, type MapPinPoint } from './MapInfoCard';
+import { MapInfoCard, type DirectionProviderLink, type MapPinPoint } from './MapInfoCard';
 
 interface LeafletBranchMapProps {
   coordinates: Coordinates;
   businessName: string;
-  branchName: string;
-  addressLine: string;
+  shortAddress: string;
   storefrontImage: string | null;
-  whatsappUrl: string;
-  directionsUrl: string;
+  storefrontFallback?: string | null;
+  isOpenNow: boolean;
+  directionProviders: readonly DirectionProviderLink[];
   isSectionVisible: boolean;
   ariaLabel: string;
   onFallbackToIframe: () => void;
 }
 
 const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-const TILE_LOAD_TIMEOUT_MS = 4000;
+const TILE_LOAD_TIMEOUT_MS = 4500;
 const MAX_TILE_ERRORS_BEFORE_FALLBACK = 3;
 const MAP_BOUND_RADIUS_KM = 1.5;
 
 export const LeafletBranchMap: React.FC<LeafletBranchMapProps> = ({
   coordinates,
   businessName,
-  branchName,
-  addressLine,
+  shortAddress,
   storefrontImage,
-  whatsappUrl,
-  directionsUrl,
+  storefrontFallback = null,
+  isOpenNow,
+  directionProviders,
   isSectionVisible,
   ariaLabel,
   onFallbackToIframe,
@@ -50,8 +50,8 @@ export const LeafletBranchMap: React.FC<LeafletBranchMapProps> = ({
   reducedMotionRef.current = prefersReducedMotion;
 
   const [hasFirstTileLoaded, setHasFirstTileLoaded] = useState(false);
+  const [isMapActive, setIsMapActive] = useState(false);
   const [isCardOpen, setIsCardOpen] = useState(false);
-  const [isDragging, setIsDragging] = useState(false);
   const [pinPoint, setPinPoint] = useState<MapPinPoint | null>(null);
   const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
 
@@ -60,19 +60,19 @@ export const LeafletBranchMap: React.FC<LeafletBranchMapProps> = ({
 
   const latestPinPropsRef = useRef({
     storefrontImage,
+    storefrontFallback,
     businessName,
     hasFirstTileLoaded,
     isSectionVisible,
     isCardOpen,
-    isDragging,
   });
   latestPinPropsRef.current = {
     storefrontImage,
+    storefrontFallback,
     businessName,
     hasFirstTileLoaded,
     isSectionVisible,
     isCardOpen,
-    isDragging,
   };
 
   const updateOverlayMetrics = useCallback(
@@ -120,6 +120,37 @@ export const LeafletBranchMap: React.FC<LeafletBranchMapProps> = ({
     setIsCardOpen(false);
   }, []);
 
+  // Harita etkileşim kilidi: etkinleştirilmedikçe sayfa kaydırmasını yakalamaz
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+
+    if (isMapActive) {
+      map.dragging.enable();
+      map.scrollWheelZoom.enable();
+      map.touchZoom.enable();
+    } else {
+      map.dragging.disable();
+      map.scrollWheelZoom.disable();
+      map.touchZoom.disable();
+    }
+  }, [isMapActive]);
+
+  // Harita dışına dokunulduğunda (mobil/dokunmatik veya dış tık) tekrar kilitle
+  useEffect(() => {
+    if (!isMapActive) return;
+
+    const handleOutsidePointerDown = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (wrapperRef.current && target && !wrapperRef.current.contains(target)) {
+        setIsMapActive(false);
+      }
+    };
+
+    document.addEventListener('pointerdown', handleOutsidePointerDown);
+    return () => document.removeEventListener('pointerdown', handleOutsidePointerDown);
+  }, [isMapActive]);
+
   useEffect(() => {
     const hostEl = mapHostRef.current;
     if (!hostEl) return;
@@ -160,7 +191,6 @@ export const LeafletBranchMap: React.FC<LeafletBranchMapProps> = ({
         const L = leafletModule.default ?? leafletModule;
         const { lat, lng } = coordinates;
 
-        // Dükkan çevresinde yaklaşık 1.5 km yarıçaplı sınır kutusu
         const latRadiusDeg = MAP_BOUND_RADIUS_KM / 111.32;
         const lngRadiusDeg =
           MAP_BOUND_RADIUS_KM /
@@ -170,22 +200,18 @@ export const LeafletBranchMap: React.FC<LeafletBranchMapProps> = ({
           [lat + latRadiusDeg, lng + lngRadiusDeg]
         );
 
-        // Masaüstünde sürükleme açık; dokunmatik/mobil cihazlarda tek parmak sayfa kaydırması korunur
-        const isMobileTouch =
-          typeof window !== 'undefined' &&
-          window.matchMedia?.('(pointer: coarse) and (hover: none)').matches;
         const reduceMotion = reducedMotionRef.current;
 
         const map = L.map(hostEl, {
           center: [lat, lng],
-          zoom: 16,
+          zoom: 17,
           minZoom: 14,
-          maxZoom: 18,
+          maxZoom: 19,
           maxBounds,
           maxBoundsViscosity: 0.85,
           scrollWheelZoom: false,
-          dragging: !isMobileTouch,
-          touchZoom: true,
+          dragging: false,
+          touchZoom: false,
           doubleClickZoom: true,
           boxZoom: true,
           keyboard: true,
@@ -220,14 +246,14 @@ export const LeafletBranchMap: React.FC<LeafletBranchMapProps> = ({
         tileLoadTimeoutId = window.setTimeout(() => {
           if (loadedTilesCount === 0) {
             triggerFallback(
-              '4 saniye içinde hiçbir OpenStreetMap karosu yüklenemedi; otomatik olarak yedek Google Haritalar iframe moduna geçiliyor.'
+              'OpenStreetMap karoları zamanında yüklenemedi; yedek gömme harita moduna geçiliyor.'
             );
           }
         }, TILE_LOAD_TIMEOUT_MS);
 
         const tileLayer = L.tileLayer(OSM_TILE_URL, {
           minZoom: 14,
-          maxZoom: 18,
+          maxZoom: 19,
           referrerPolicy: 'strict-origin-when-cross-origin',
           attribution:
             '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
@@ -251,15 +277,13 @@ export const LeafletBranchMap: React.FC<LeafletBranchMapProps> = ({
             loadedTilesCount === 0
           ) {
             triggerFallback(
-              `OpenStreetMap karo hataları (${tileErrorCount} kez) oluştu ve hiç karo yüklenemedi; otomatik olarak yedek Google Haritalar iframe moduna geçiliyor.`
+              `OpenStreetMap karo hataları (${tileErrorCount}) oluştu; yedek gömme harita moduna geçiliyor.`
             );
           }
         });
 
         tileLayer.addTo(map);
 
-        // Dış marker sarmalayıcısı Leaflet'in translate konumlandırmasını alır;
-        // ShopPin iç sarmalayıcısı yalnızca kendi animasyon transform'larını kullanır.
         const pinMountEl = document.createElement('div');
         localPinRoot = createRoot(pinMountEl);
         pinRootRef.current = localPinRoot;
@@ -267,7 +291,7 @@ export const LeafletBranchMap: React.FC<LeafletBranchMapProps> = ({
         const shopMarkerIcon = L.divIcon({
           className: 'pastry-shop-pin-outer',
           html: pinMountEl,
-          iconSize: [64, 78],
+          iconSize: [64, 74],
           iconAnchor: [32, 66],
         });
 
@@ -284,11 +308,11 @@ export const LeafletBranchMap: React.FC<LeafletBranchMapProps> = ({
           <ShopPin
             mode="interactive"
             storefrontImage={initialPinProps.storefrontImage}
+            storefrontFallback={initialPinProps.storefrontFallback}
             businessName={initialPinProps.businessName}
             isReady={loadedTilesCount > 0 || initialPinProps.hasFirstTileLoaded}
             isVisible={initialPinProps.isSectionVisible}
             isCardOpen={initialPinProps.isCardOpen}
-            isPaused={initialPinProps.isDragging}
             onActivate={() => handleToggleCardRef.current()}
             buttonRef={pinButtonRef}
           />
@@ -303,12 +327,6 @@ export const LeafletBranchMap: React.FC<LeafletBranchMapProps> = ({
         map.on('move', handleMapViewportEvent);
         map.on('zoom', handleMapViewportEvent);
         map.on('resize', handleMapViewportEvent);
-        map.on('dragstart', () => {
-          if (!isCancelled) setIsDragging(true);
-        });
-        map.on('dragend', () => {
-          if (!isCancelled) setIsDragging(false);
-        });
 
         updateOverlayMetrics(map);
 
@@ -330,7 +348,7 @@ export const LeafletBranchMap: React.FC<LeafletBranchMapProps> = ({
         }
       } catch (err) {
         triggerFallback(
-          'Leaflet harita kütüphanesi yüklenemediği için otomatik olarak yedek Google Haritalar iframe moduna geçiliyor.',
+          'Leaflet kütüphanesi başlatılamadığı için yedek gömme harita moduna geçiliyor.',
           err
         );
       }
@@ -371,52 +389,65 @@ export const LeafletBranchMap: React.FC<LeafletBranchMapProps> = ({
       <ShopPin
         mode="interactive"
         storefrontImage={storefrontImage}
+        storefrontFallback={storefrontFallback}
         businessName={businessName}
         isReady={hasFirstTileLoaded}
         isVisible={isSectionVisible}
         isCardOpen={isCardOpen}
-        isPaused={isDragging}
         onActivate={() => handleToggleCardRef.current()}
         buttonRef={pinButtonRef}
       />
     );
   }, [
     storefrontImage,
+    storefrontFallback,
     businessName,
     hasFirstTileLoaded,
     isSectionVisible,
     isCardOpen,
-    isDragging,
   ]);
 
   return (
     <div
       ref={wrapperRef}
-      className="pastry-leaflet-map relative w-full h-full min-h-[320px] sm:min-h-[400px] flex-1"
+      onMouseLeave={() => setIsMapActive(false)}
+      className="pastry-leaflet-map relative w-full h-full flex-1"
     >
       <div
         ref={mapHostRef}
         aria-label={ariaLabel}
-        className="w-full h-full min-h-[320px] sm:min-h-[400px]"
-      />
-      {/* Harita üzerinde okunaklılığı koruyan krem (#F6EEDC) sıcak ton katmanı */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-[450] bg-[#F6EEDC]/30 mix-blend-multiply"
+        className="w-full h-full min-h-[320px]"
       />
 
-      {/* Leaflet varsayılan popup'ı yerine kendi özel React bilgi kartımız */}
+      {/* Tap-to-activate sayfa kaydırma koruma katmanı */}
+      {!isMapActive && (
+        <div
+          onClick={() => setIsMapActive(true)}
+          className="absolute inset-0 z-[550] flex items-end sm:items-center justify-center p-4 cursor-pointer"
+        >
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setIsMapActive(true);
+            }}
+            className="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-[12px] bg-[#FFF9EF]/95 backdrop-blur-sm border border-[#D9C5A5] text-[#493126] text-sm font-bold shadow-[0_8px_22px_-8px_rgba(73,49,38,0.28)] hover:bg-[#DCE2D0] active:scale-[0.98] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#627638]"
+          >
+            Haritayı kullanmak için dokunun
+          </button>
+        </div>
+      )}
+
+      {/* Leaflet varsayılan popup'ı yerine özel vanilya/pirinç React bilgi kartımız */}
       <MapInfoCard
         isOpen={isCardOpen}
         onClose={handleCloseCard}
         pinPoint={pinPoint}
         containerSize={containerSize}
         businessName={businessName}
-        branchName={branchName}
-        addressLine={addressLine}
-        storefrontImage={storefrontImage}
-        whatsappUrl={whatsappUrl}
-        directionsUrl={directionsUrl}
+        shortAddress={shortAddress}
+        isOpenNow={isOpenNow}
+        directionProviders={directionProviders}
         triggerButtonRef={pinButtonRef}
       />
     </div>
